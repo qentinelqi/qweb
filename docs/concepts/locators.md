@@ -143,22 +143,22 @@ VerifyElement   css\=p:has-text('Say "hi"')
 
 ### CSS and Shadow DOM
 
-With `SetConfig    ShadowDOM    True`, CSS locators search open shadow roots automatically, including nested open shadow roots. Closed shadow roots are not supported.
+With `SetConfig    ShadowDOM    True`, CSS locators find elements inside open shadow roots, including nested ones. Closed shadow roots are not supported.
 
-CSS selector relationships are evaluated within each individual DOM tree. For example, if a `settings-panel` shadow host contains a shadow root with a `div.actions` and its child button, the following selector can locate the button:
+However, the whole selector must match inside a single shadow root (or the light DOM). You cannot write a selector that starts outside a shadow root and continues inside it, and shadow-piercing syntax such as `>>` or `>>>` is not supported.
+
+For example, suppose a `settings-panel` element is a shadow host, and its shadow root contains a `div.actions` with a Save button:
 
 ```robotframework
+# Works: .actions and button are in the same shadow root
 ClickElement    css\=.actions button:text-is("Save")
-```
 
-The following selector cannot express the relationship across the shadow boundary:
-
-```robotframework
+# Fails: settings-panel is the shadow host, .actions is inside its shadow root
 ClickElement    css\=settings-panel .actions button
 ```
 
 !!! warning "XPath and Shadow DOM limitations"
-    XPath cannot locate elements inside native shadow roots. Use Text, Item or CSS locators instead. See [Shadow DOM](shadow_dom.md) for more information.
+    XPath cannot find elements inside shadow roots. Use Text, Item or CSS locators instead. See [Shadow DOM](shadow_dom.md) for more information.
 
 *   **Accuracy:** Provides precise control over element identification through explicit matching conditions.
 *   **Resilience:** Depends on selector construction. Stable attribute-based selectors can be highly resilient, while dependencies on specific attribute names, DOM hierarchy or element positions introduce additional sensitivity to implementation changes.

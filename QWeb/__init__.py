@@ -78,15 +78,15 @@ class QWeb:
     r"""
     .. image:: https://github.com/qentinelqi/qweb/raw/master/images/qweb_logo_256.png
 
-    QWeb is a powerful and versatile `Robot Framework <https://robotframework.org/>`_ library that
-    enables efficient and reliable web testing and automation. One of the key strengths of QWeb
-    is its intuitive and user-friendly syntax, which makes it easy to write and maintain complex
-    test cases.
+    QWeb is a `Robot Framework <https://robotframework.org/>`_ library for web testing and
+    automation. It can also be used directly from Python. Keywords describe the interaction,
+    and the keyword name tells which locator strategy is used.
 
     The library offers:
 
-    - **Intuitive Syntax**: User-friendly syntax for writing and maintaining complex test cases.
-    - **Smart locators**: Interact with web elements using natural language locators.
+    - **Human-readable syntax**: Keywords and locator arguments that describe the interaction.
+    - **Text-first locators**: Visible text, labels, nearby anchors and attribute values.
+      CSS and XPath when a more precise match is needed.
       | `Locators`_
     - **Anchors**: Used to pinpoint specific instances of web elements with the same locator.
       | `Anchors`_
@@ -119,14 +119,15 @@ class QWeb:
 
     Locator strategies
     ------------------
-    One of the greatest conceptual difference of QWeb compared to other web test automation
-    libraries is the use of UI texts as a locator when ever it’s possible.
-    With UI text as a locator there is no need to inspect html source, you can just use what
-    you see on the screen. On the other hand, textual locators are usually easier to maintain.
+    QWeb is text-first. A test can name what the user sees, and use an explicit selector when
+    that is the clearer way to identify the element.
 
-    There are situations where more complex locators (xpaths etc.) might be needed, but it’s
-    usually a small portion of test cases / steps. If you notice yourself using xpaths in most
-    steps, please consider re-factoring your test script implementation!
+    **Prefer the simplest locator that uniquely and reliably identifies the intended element.**
+
+    Text and attribute locators keep test cases readable and reduce dependencies on the page
+    structure. CSS and XPath provide greater precision when the match depends on structure or
+    on stable attributes. These are different levels of abstraction, not a ranking of
+    reliability. A well-built CSS selector can be more reliable than a text locator.
 
     **One keyword family per locator type**
 
@@ -155,11 +156,9 @@ class QWeb:
     - Settings and arguments stay meaningful for their family, for example ``PartialMatch`` for
       texts or ``index`` for XPath and CSS matches.
 
-    Use them in this order of preference:
-
     **Text**
 
-    The most preferred way is using UI texts as locators. Examples:
+    Visible text is often the simplest locator. Examples:
 
     .. code-block:: robotframework
 
