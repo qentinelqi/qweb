@@ -152,8 +152,9 @@ drivers is the preferred, less error-prone option.
 
 ### Documentation
 
-* [Locator Strategies](https://github.com/qentinelqi/qweb/blob/master/docs/concepts/locators.md) – choosing and using text, attribute, CSS, XPath and image-based locators.
-* [Shadow DOM](https://github.com/qentinelqi/qweb/blob/master/docs/concepts/shadow_dom.md) – working with elements inside shadow roots.
+* [QWeb documentation](https://qentinelqi.github.io/qweb/index.html) – guides for installation, locators, frames, Shadow DOM and common tasks.
+* [Locator Strategies](https://qentinelqi.github.io/qweb/concepts/locators.html) – choosing and using text, attribute, CSS, XPath and image-based locators.
+* [Shadow DOM](https://qentinelqi.github.io/qweb/concepts/shadow_dom.html) – working with elements inside shadow roots.
 * [Keyword Reference](https://qentinelqi.github.io/qweb/QWeb.html) – available keywords, arguments and usage examples.
 * [Copado Robotic Testing documentation](https://docs.copado.com/articles/#!copado-robotic-testing-publication/all-qwords)
 * [QWeb tutorial](https://github.com/qentinelqi/qweb_workshop) – practical examples and exercises.
@@ -215,7 +216,7 @@ ${price}=    GetText    css\=#cart .total
 
 In Robot Framework source, escape equals signs in literal XPath and CSS locators with a backslash (`\=`).
 
-See the [Locator Strategies guide](https://github.com/qentinelqi/qweb/blob/master/docs/concepts/locators.md) for detailed explanations, supported keywords, Shadow DOM compatibility and usage examples.
+See the [Locator Strategies guide](https://qentinelqi.github.io/qweb/concepts/locators.html) for detailed explanations, supported keywords, Shadow DOM compatibility and usage examples.
 
 #### Timeouts and anchors
 
@@ -242,7 +243,7 @@ SetConfig    ShadowDOM    True     # Search both light DOM and open shadow roots
 SetConfig    ShadowDOM    False    # Search light DOM only
 ```
 
-When Shadow DOM searching is enabled, Text, Item and CSS locators can find elements inside open shadow roots, and so can the input keywords listed in the [Locator Strategies guide](https://github.com/qentinelqi/qweb/blob/master/docs/concepts/locators.md).
+When Shadow DOM searching is enabled, Text, Item and CSS locators can find elements inside open shadow roots, and so can the input keywords listed in the [Locator Strategies guide](https://qentinelqi.github.io/qweb/concepts/locators.html).
 
 ```RobotFramework
 ClickText       Save
@@ -278,7 +279,7 @@ Click Shadow DOM Element
     ClickText      Sites can send pop-ups
 ```
 
-See the [Shadow DOM guide](https://github.com/qentinelqi/qweb/blob/master/docs/concepts/shadow_dom.md) and keyword documentation for more information.
+See the [Shadow DOM guide](https://qentinelqi.github.io/qweb/concepts/shadow_dom.html) and keyword documentation for more information.
 
 #### Working with tables
 
