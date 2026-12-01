@@ -145,7 +145,7 @@ VerifyElement   css\=p:has-text('Say "hi"')
 
 With `SetConfig    ShadowDOM    True`, CSS locators find elements inside open shadow roots, including nested ones. Closed shadow roots are not supported.
 
-However, the whole selector must match inside a single shadow root (or the light DOM). You cannot write a selector that starts outside a shadow root and continues inside it, and shadow-piercing syntax such as `>>` or `>>>` is not supported.
+However, each selector is matched inside one shadow root at a time (or the light DOM). A selector cannot continue from one tree into another, and shadow-piercing syntax such as >> or >>> is not supported. To refer to the shadow host from inside its shadow root, use `:host()`.
 
 For example, suppose a `settings-panel` element is a shadow host, and its shadow root contains a `div.actions` with a Save button:
 
@@ -155,6 +155,9 @@ ClickElement    css\=.actions button:text-is("Save")
 
 # Fails: settings-panel is the shadow host, .actions is inside its shadow root
 ClickElement    css\=settings-panel .actions button
+
+# Works: :host() names the shadow host from inside
+ClickElement    css\=:host(settings-panel) .actions button
 ```
 
 !!! warning "XPath and Shadow DOM limitations"
