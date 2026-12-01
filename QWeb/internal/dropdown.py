@@ -24,6 +24,7 @@ from QWeb.internal.exceptions import QWebElementNotFoundError, QWebInstanceDoesN
 from QWeb.internal import text, element, javascript, util
 from QWeb.internal.table import Table
 from QWeb.internal.config_defaults import CONFIG
+from QWeb.internal.input_ import is_xpath_or_css_locator
 
 
 def get_dropdown_element_by_locator(locator: str, anchor: str) -> WebElement:
@@ -41,7 +42,7 @@ def get_dropdown_element_by_locator(locator: str, anchor: str) -> WebElement:
         many places where the locator is then anchor is used to get the
         one that is closest to it.
     """
-    if locator.startswith("xpath=") or locator.startswith("//"):
+    if is_xpath_or_css_locator(locator):
         index = util.anchor_to_index(anchor)
         dropdown_element = element.get_unique_element_by_xpath(locator, index=index)
     else:  # Search using text
@@ -98,7 +99,7 @@ def get_dd_elements_from_all_documents(
     if int(index) > 0:
         index = int(index) - 1
     css_selector = CONFIG["CssSelectors"]
-    if not css_selector or locator.startswith("xpath=") or locator.startswith("//"):
+    if not css_selector or is_xpath_or_css_locator(locator):
         select = get_dropdown_element_by_locator(locator, anchor)
     elif Table.is_table_coordinates(locator):
         table = Table.ACTIVE_TABLE.update_table()
