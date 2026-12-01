@@ -16,6 +16,7 @@
 # ---------------------------
 """QWeb must stay usable when tkinter (and thus robot Dialogs) is missing."""
 
+import platform
 import subprocess
 import sys
 import textwrap
@@ -26,6 +27,13 @@ import QWeb as QWeb_
 # pylint: disable=no-member
 
 
+# On Linux, pyautogui's dependency MouseInfo already requires tkinter: without it,
+# MouseInfo calls sys.exit("NOTE: You must install tkinter on Linux ...") on import,
+# which QWeb re-raises as an Exception. That message tells the user what to install,
+# so QWeb is only expected to import without tkinter on macOS and Windows.
+@pytest.mark.skipif(
+    platform.system() == "Linux", reason="MouseInfo (via pyautogui) requires tkinter on Linux"
+)
 def test_import_without_tkinter():
     # Run in a fresh interpreter so the import failure does not leak into
     # other tests. Setting sys.modules entries to None makes imports raise
