@@ -131,7 +131,7 @@ VerifyElement   css\=p:has-text('Say "hi"')
 ```
 
 *   Matching is always **case-sensitive**, and whitespace is trimmed and collapsed before comparing. The `PartialMatch` and `CaseInsensitive` settings and the `partial_match` argument don't affect text filters.
-*   If one match contains another (a card inside a card), only the **innermost** match is kept. `index` is applied after that.
+*   If one match contains another (a card inside a card), only the **innermost** match is kept. `index` is applied after that. On a normal page, containment stops at a real shadow root. Salesforce Lightning synthetic shadow hides that relationship from the usual DOM check, so there QWeb uses the physical tree: a component wrapper and the element inside it do not both count.
 *   The filter must be the **last** part of the selector, only one filter is allowed, and it can't be combined with a selector list (`a, b`).
 *   The text can be in double or single quotes. To escape a quote inside the same kind of quotes, write `\\"` in Robot Framework source. Write two or more consecutive spaces as `${SPACE}`.
 
@@ -145,7 +145,9 @@ VerifyElement   css\=p:has-text('Say "hi"')
 
 With `SetConfig    ShadowDOM    True`, CSS locators find elements inside open shadow roots, including nested ones. Closed shadow roots are not supported.
 
-However, each selector is matched inside one shadow root at a time (or the light DOM). A selector cannot continue from one tree into another, and shadow-piercing syntax such as >> or >>> is not supported. To refer to the shadow host from inside its shadow root, use `:host()`.
+Each selector is matched inside one real shadow root at a time (or the light DOM). A selector cannot continue from one tree into another, and shadow-piercing syntax such as >> or >>> is not supported. To refer to the shadow host from inside its shadow root, use `:host()`.
+
+Salesforce Lightning synthetic shadow is different: the markup stays in the document, and `css\=` sees it without `ShadowDOM`, the same elements an XPath locator sees. See [Synthetic shadow](shadow_dom.md#synthetic-shadow).
 
 For example, suppose a `settings-panel` element is a shadow host, and its shadow root contains a `div.actions` with a Save button:
 
@@ -160,8 +162,8 @@ ClickElement    css\=settings-panel .actions button
 ClickElement    css\=:host(settings-panel) .actions button
 ```
 
-!!! warning "XPath and Shadow DOM limitations"
-    XPath cannot find elements inside shadow roots. Use Text, Item or CSS locators instead. See [Shadow DOM](shadow_dom.md) for more information.
+!!! warning "XPath and native Shadow DOM"
+    XPath cannot find elements inside a real shadow root. It does see Lightning synthetic-shadow content, as `css\=` does. Use Text, Item or CSS locators for a real shadow root. See [Shadow DOM](shadow_dom.md) for more information.
 
 *   **Accuracy:** Provides precise control over element identification through explicit matching conditions.
 *   **Resilience:** Depends on selector construction. Stable attribute-based selectors can be highly resilient, while dependencies on specific attribute names, DOM hierarchy or element positions introduce additional sensitivity to implementation changes.

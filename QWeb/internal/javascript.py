@@ -48,6 +48,7 @@ _GET_ALL_DROPDOWN_ELEMENTS_FROM_SHADOW_DOM_JS = load_js('get_all_dropdown_elemen
 _GET_ITEM_ELEMENTS_FROM_SHADOW_DOM_JS = load_js('get_item_elements_from_shadow_dom.js')
 _FILTER_BY_TEXT_JS = load_js('filter_by_text.js')
 _GET_CSS_ELEMENTS_FROM_SHADOW_DOM_JS = load_js('get_css_elements_from_shadow_dom.js')
+_GET_CSS_ELEMENTS_SYNTHETIC_JS = load_js('get_css_elements_synthetic.js')
 
 
 def execute_javascript(script: str, *args) -> Any:
@@ -104,6 +105,44 @@ def get_css_elements_from_shadow_dom(
     boundaries (using external JS file, preloaded)."""
     js = _GET_RECURSIVE_WALK_JS + "\n" + _GET_CSS_ELEMENTS_FROM_SHADOW_DOM_JS
     return execute_javascript(js, root, selector)
+
+
+def query_selector_all_is_patched() -> bool:
+    """True when this document's querySelectorAll is no longer the browser function.
+
+    Lightning synthetic shadow replaces it and hides component content. A failure of
+    ``toString`` itself (a lockdown script) is treated as not patched, so css= stays
+    on Selenium.
+    """
+    js = """
+        try {
+            var src = Function.prototype.toString.call(Document.prototype.querySelectorAll);
+            var srcEl = Function.prototype.toString.call(Element.prototype.querySelectorAll);
+            return src.indexOf('[native code]') === -1
+                || srcEl.indexOf('[native code]') === -1;
+        } catch (e) {
+            return false;
+        }
+    """
+    return bool(execute_javascript(js))
+
+
+def get_css_elements_synthetic(
+    selector: str, root: Optional[WebElement] = None, pierce: bool = False
+) -> list[WebElement]:
+    """CSS matches on a page whose querySelectorAll is patched.
+
+    Uses the native querySelectorAll Lightning saved, when that function exists, so
+    the flat tree is visible and selector semantics stay the browser's. Otherwise
+    walks with TreeWalker and ``element.matches``. ``pierce`` enters real open shadow
+    roots only; faux roots are skipped because their contents are already in the flat
+    tree. The selector is passed as an argument, never interpolated into the script.
+    """
+    js = (
+        _GET_CSS_ELEMENTS_SYNTHETIC_JS
+        + "\nreturn qwebCssAllPatched(arguments[0] || document, arguments[1], !!arguments[2]);"
+    )
+    return execute_javascript(js, root, selector, pierce)
 
 
 def filter_elements_by_text(

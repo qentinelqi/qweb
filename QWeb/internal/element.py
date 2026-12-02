@@ -351,10 +351,17 @@ def get_css_elements(
     """Find visible elements for a parsed css= locator under search_root.
 
     With SetConfig ShadowDOM on, open shadow roots under search_root are searched too.
+    If the page replaced querySelectorAll (Lightning synthetic shadow), the search uses
+    the browser's own querySelectorAll so the flat tree matches what XPath sees. Real
+    shadow roots are still entered only when ShadowDOM is on.
     Applies the same visibility rules as XPath searches, then the optional
     :has-text() / :text-is() filter (innermost match wins).
     """
-    if CONFIG["ShadowDOM"]:
+    pierce = bool(CONFIG["ShadowDOM"])
+    if javascript.query_selector_all_is_patched():
+        root = search_root if isinstance(search_root, WebElement) else None
+        web_elements = javascript.get_css_elements_synthetic(locator.value, root, pierce)
+    elif pierce:
         root = search_root if isinstance(search_root, WebElement) else None
         web_elements = javascript.get_css_elements_from_shadow_dom(locator.value, root)
     else:

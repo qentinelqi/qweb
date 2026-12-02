@@ -4,7 +4,7 @@ Modern web applications (especially those built with Web Components) often use *
 
 ## The Challenge
 
-Elements inside a shadow root are isolated from the main document. XPath cannot see them, and a CSS selector cannot start in one tree and continue in another.
+Elements inside a real shadow root are isolated from the main document. XPath cannot see them, and a CSS selector cannot start in one tree and continue in another.
 
 ## The QWeb Solution
 
@@ -31,7 +31,7 @@ Interact with Shadow DOM
 *   Text keywords, such as `ClickText` and `VerifyText`.
 *   Item keywords, such as `ClickItem` and `VerifyItem`.
 *   `css\=` locators, including on input keywords such as `TypeText`.
-*   XPath does not find elements inside a shadow root.
+*   XPath does not find elements inside a real shadow root. It does see Lightning synthetic-shadow content.
 
 ```robotframework
 ClickText      Save Settings
@@ -39,6 +39,24 @@ ClickElement   css\=button#save
 # Does not find a button that is inside a shadow root
 ClickElement   xpath\=//button[@id\='save']
 ```
+
+### Synthetic shadow
+
+Salesforce Lightning synthetic shadow is not a real shadow root. The component markup stays in the document, and the page replaces `querySelectorAll` so a normal CSS search cannot see it. XPath never uses that function, so it still finds the markup.
+
+QWeb checks whether `querySelectorAll` is still the browser's own function. When the page has replaced it, a `css\=` locator searches that same document tree and finds the same elements as XPath, with `ShadowDOM` left off. A selector can cross a synthetic component, because the markup is in one document. On any other page the function is unchanged, and `css\=` stays a normal CSS search.
+
+A real open shadow root, including one inside a Lightning page, is separate from that tree. It still needs `ShadowDOM` on. The check does not turn that traversal on by itself.
+
+### Telling them apart
+
+Judge the element you want to click, not the whole page. A Lightning page can contain both.
+
+In Chrome's Elements panel, a native shadow root is labeled `#shadow-root (open)`. Synthetic component markup is ordinary DOM and has no `#shadow-root` entry.
+
+An XPath locator is the same test from a script. If `xpath\=` finds the element, it is not inside a native shadow root. If XPath fails and `css\=` finds it only after `SetConfig    ShadowDOM    True`, it is inside a native open shadow root.
+
+`element.shadowRoot` and `instanceof ShadowRoot` do not distinguish them on Lightning. Synthetic shadow replaces `ShadowRoot`, so a stand-in root passes that check too.
 
 ### CSS locators
 
