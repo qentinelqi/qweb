@@ -520,6 +520,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#choosing-a-locator-strategy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Choosing a locator strategy
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#1-text-locators-preferred" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -542,13 +553,52 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#3-element-locators-xpath" class="md-nav__link">
+  <a href="#3-element-locators-xpath-or-css" class="md-nav__link">
     <span class="md-ellipsis">
       
-        3. Element Locators (XPath)
+        3. Element Locators (XPath or CSS)
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="3. Element Locators (XPath or CSS)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#when-to-use-css-instead-of-item-locators" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When to use CSS instead of Item locators
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#qweb-specific-css-text-filters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QWeb-specific CSS text filters
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#css-and-shadow-dom" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CSS and Shadow DOM
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -564,10 +614,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#summary-naming-conventions" class="md-nav__link">
+  <a href="#5-keywords-that-work-with-several-locator-types" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Summary: Naming Conventions
+        5. Keywords that work with several locator types
       
     </span>
   </a>
@@ -1285,20 +1335,72 @@
 
 
 <h1 id="locator-strategies">Locator Strategies</h1>
-<p>QWeb is designed to be <strong>text-first</strong>. Unlike traditional automation that relies heavily on HTML structure (IDs, Classes, XPaths), QWeb encourages you to interact with elements the way a human user does: by reading the screen.</p>
-<p>To write reliable and maintainable tests, follow this hierarchy of strategies:</p>
+<h2 id="choosing-a-locator-strategy">Choosing a locator strategy</h2>
+<p>QWeb is designed to be <strong>text-first</strong>, encouraging test cases that describe user interactions rather than the underlying implementation of a web application.</p>
+<p>In QWeb, the locator strategy is typically expressed through the keyword name itself (<code>*Text</code>, <code>*Item</code>, <code>*Element</code>, <code>*Icon</code>). Each keyword family has search rules suited to its locator type. For example, <code>ClickText</code> prefers clickable elements, while <code>ClickElement</code> targets the element matched by an explicit selector. This makes the intent of a test case clear without requiring the reader to interpret locator syntax.</p>
+<p>Some keywords, such as <code>TypeText</code> and <code>GetText</code>, support multiple locator types for added flexibility (see section 5).</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Strategy</th>
+<th style="text-align: left;">Purpose</th>
+<th style="text-align: left;">Example</th>
+<th style="text-align: left;">Shadow DOM</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Text</td>
+<td style="text-align: left;">Identify elements by visible text</td>
+<td style="text-align: left;"><code>ClickText    Save</code></td>
+<td style="text-align: left;">Yes</td>
+</tr>
+<tr>
+<td style="text-align: left;">Item</td>
+<td style="text-align: left;">Identify elements by attribute values</td>
+<td style="text-align: left;"><code>ClickItem    save-button</code></td>
+<td style="text-align: left;">Yes</td>
+</tr>
+<tr>
+<td style="text-align: left;">Element (CSS)</td>
+<td style="text-align: left;">Identify elements using CSS selectors</td>
+<td style="text-align: left;"><code>ClickElement    css\=button#save</code></td>
+<td style="text-align: left;">Yes</td>
+</tr>
+<tr>
+<td style="text-align: left;">Element (XPath)</td>
+<td style="text-align: left;">Identify elements using XPath expressions</td>
+<td style="text-align: left;"><code>ClickElement    //button[@id\="save"]</code></td>
+<td style="text-align: left;">No</td>
+</tr>
+<tr>
+<td style="text-align: left;">Icon</td>
+<td style="text-align: left;">Identify elements by their visual appearance</td>
+<td style="text-align: left;"><code>ClickIcon    save.png</code></td>
+<td style="text-align: left;">Independent of DOM</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Prefer the simplest locator that uniquely and reliably identifies the intended element.</strong></p>
+<p>Text and Item locators are generally preferred because they keep test cases readable and reduce dependencies on the underlying implementation. CSS and XPath provide greater control when more precise element identification is needed. Image-based locators provide an alternative when elements cannot be reliably identified through the DOM.</p>
+<p>These strategies represent different levels of abstraction, not a strict hierarchy of reliability. A well-constructed CSS selector using stable attributes may be more reliable than a text locator in certain applications.</p>
+<p><strong>Higher abstraction reduces unnecessary dependencies on implementation details. Explicit selectors provide greater precision when those details matter.</strong></p>
+<div class="admonition note">
+<p class="admonition-title">Shadow DOM support</p>
+<p>Text, Item and CSS locators can search within open shadow roots when Shadow DOM support is enabled using <code>SetConfig    ShadowDOM    True</code>. XPath cannot locate elements inside native shadow roots. Image-based locators operate on the rendered page and are independent of DOM boundaries.</p>
+</div>
 <h2 id="1-text-locators-preferred">1. Text Locators (Preferred)</h2>
 <p><strong>Keywords:</strong> <code>ClickText</code>, <code>VerifyText</code>, <code>HoverText</code></p>
-<p>The most robust way to locate an element is by its visible text.</p>
+<p>The simplest way to locate an element is often by its visible text.</p>
 <p><strong>Example:</strong>
 Imagine a "Sign In" button that logs in and takes you to a dashboard page.
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c">ClickText</span><span class="p">      </span><span class="c">Sign In</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="c">VerifyText</span><span class="p">     </span><span class="c">Welcome to your dashboard</span>
 </code></pre></div></p>
 <ul>
-<li><strong>Accuracy:</strong> Very high. Usually correct, but can hit duplicates and partial match surprises without scoping or exact mode.  </li>
-<li><strong>Resilience:</strong> If the underlying HTML structure changes (e.g., <code>&lt;div&gt;</code> becomes <code>&lt;button&gt;</code>) but the label "Login" remains, your test still passes.</li>
-<li><strong>Maintainability:</strong> Even if the text <em>does</em> change (e.g., from "Login" to "Sign In"), updating a single word in your test script is significantly faster and easier than debugging and rewriting complex XPath strings.</li>
+<li><strong>Accuracy:</strong> High when the text is unique. Duplicate text and partial matching may require anchors, indexing or exact matching.</li>
+<li><strong>Resilience:</strong> Independent of the underlying HTML structure, provided the visible text remains unchanged and the element remains eligible for matching.</li>
+<li><strong>Maintainability:</strong> Human-readable locators are easy to understand and update when UI labels change.</li>
 </ul>
 <div class="admonition note">
 <p class="admonition-title">Controlling Precision</p>
@@ -1310,90 +1412,131 @@ If partial matching causes issues (e.g., clicking "Save All" when you wanted "Sa
 </ul>
 </div>
 <h2 id="2-item-locators-attributes">2. Item Locators (Attributes)</h2>
-<p><strong>Keywords:</strong> <code>ClickItem</code>, <code>VerifyItem</code>, <code>HoverItem</code></p>
-<p>When an element has no visible text (like an icon, a trash can button, or a logo), use <strong>Item</strong> keywords. These keywords look for relevant HTML attributes that describe the element, such as:</p>
+<p><strong>Keywords:</strong> <code>ClickItem</code>, <code>VerifyItem</code>, <code>VerifyNoItem</code>, <code>HoverItem</code>, <code>IsItem</code>, <code>ClickItemWhile</code>, <code>ClickItemUntil</code></p>
+<p>When an element has no visible text (like an icon, a trash can button, or a logo), or cannot be reliably identified by its text alone, <strong>Item</strong> keywords provide a convenient way to locate it by its attribute values. These keywords match any attribute value of common elements such as links, buttons, images, icons and list items. Typical attributes that describe an element are:</p>
 <ul>
 <li><code>title</code> (Tooltip text)</li>
 <li><code>alt</code> (Image description)</li>
-<li><code>value</code> (Input button text)</li>
-<li><code>placeholder</code> (Input hint text)</li>
+<li><code>aria-label</code> (Accessible name)</li>
+<li><code>data-icon</code>, <code>id</code>, or any other attribute</li>
 </ul>
 <p><strong>Example:</strong>
 Imagine a "Clear Search" button that is just an 'X' icon but has <code>title="Clear"</code>.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c">ClickItem</span><span class="p">      </span><span class="c">Clear</span>
 </code></pre></div>
-<p><strong>Accuracy:</strong> Good when attributes like title, alt, placeholder are unique and stable.<br />
-<strong>Resilience:</strong> More stable than XPath, but attributes may be missing, reused, or changed by developers<br />
-<strong>Maintainability:</strong> Often a small change, but sometimes you must switch strategy if attributes disappear.</p>
+<ul>
+<li><strong>Accuracy:</strong> High when descriptive attribute values are unique. Reused values may require additional filtering through <code>tag</code> or <code>index</code>.</li>
+<li><strong>Resilience:</strong> Independent of DOM structure and specific attribute names. Locators can remain functional even when a value moves from one attribute to another, for example from <code>data-testid</code> to <code>aria-label</code>.</li>
+<li><strong>Maintainability:</strong> Short, descriptive attribute values keep locators readable and reduce dependencies on implementation details.</li>
+</ul>
 <div class="admonition tip">
-<p class="admonition-title">Limiting elements using <strong>tag</strong> attribute</p>
-<p>Narrow your attribute search to specific element types by specifying the tag attribute.
+<p class="admonition-title">Limiting elements using the tag argument</p>
+<p>Narrow your attribute search to specific element types by specifying the <code>tag</code> argument.
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c"># Matches only elements with tag "custom_input" and attribute value "Reset"</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="c">ClickItem</span><span class="p">   </span><span class="c">Reset</span><span class="p">    </span><span class="c">tag=custom_input</span>
 </code></pre></div></p>
-<p>Using the tag attribute can also improve search performance.</p>
+<p>Using the <code>tag</code> argument can also improve search performance.</p>
 </div>
-<h2 id="3-element-locators-xpath">3. Element Locators (XPath)</h2>
-<p><strong>Keywords:</strong> <code>ClickElement</code>, <code>VerifyElement</code></p>
-<p>For the "tricky 10-20%" of elements that have no text and no descriptive attributes, you can fall back to standard XPaths selectors. This gives you full control but makes your tests more brittle to layout changes.</p>
+<h2 id="3-element-locators-xpath-or-css">3. Element Locators (XPath or CSS)</h2>
+<p><strong>Keywords:</strong> <code>ClickElement</code>, <code>VerifyElement</code>, <code>VerifyNoElement</code>, <code>IsElement</code>, <code>RightClick</code>, <code>HoverElement</code>, <code>GetElementCount</code> (and <code>GetWebElement</code>, <code>GetAttribute</code>, <code>VerifyAttribute</code>, <code>GetCoordinates</code>)</p>
+<p>When more precise element identification is needed, <strong>Element</strong> keywords provide full control through XPath and CSS selectors. These allow matching specific attributes, combining multiple conditions and expressing structural relationships between elements.</p>
+<p>For Element keywords, an explicit selector without a prefix is interpreted as XPath (see section 5 for attribute-based matching with <code>tag</code>). Start the locator with <code>css\=</code> to use a CSS selector. <code>GetText</code>, <code>VerifyElementText</code> and the input keywords accept <code>css\=</code> locators too (see section 5).</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c"># Using XPath</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="c">ClickElement</span><span class="p">   </span><span class="c">xpath\=//div[@class="user-menu"]//button</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="c">ClickElement</span><span class="p">   </span><span class="c">//div[@class\="user-menu"]//button</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="c">ClickElement</span><span class="p">   </span><span class="c">xpath\=//div[@class\="user-menu"]//button</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="c"># Using CSS</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="c">ClickElement</span><span class="p">   </span><span class="c">css\=div.user-menu button</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="c">ClickElement</span><span class="p">   </span><span class="c">css\=input[name\="email"]</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="c">ClickElement</span><span class="p">   </span><span class="c">css\=li.item</span><span class="p">    </span><span class="c">index=2</span>
+</code></pre></div>
+<p>A <code>css\=</code> locator works like an XPath locator: the keyword waits until the timeout, uses the same visibility rules, searches all frames and picks a match with <code>index</code>. <code>ClickElement</code> clicks the matched element itself; it doesn't look for a clickable parent or child. A selector with invalid syntax (for example <code>css\=div[</code>) fails at once instead of waiting for the timeout.</p>
+<h3 id="when-to-use-css-instead-of-item-locators">When to use CSS instead of Item locators</h3>
+<p>Item locators search attribute values without requiring a specific attribute name. CSS selectors allow you to target named attributes and combine multiple conditions:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c">ClickItem</span><span class="p">       </span><span class="c">Save</span><span class="p">    </span><span class="c">tag=button</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="c">ClickElement</span><span class="p">    </span><span class="c">css\=button[aria-label\="Save"]</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="c">ClickElement</span><span class="p">    </span><span class="c">css\=button[aria-label\="Save"][type\="submit"]</span>
+</code></pre></div>
+<p>Use CSS when the additional precision is needed to distinguish the intended element from other matches.</p>
+<h3 id="qweb-specific-css-text-filters">QWeb-specific CSS text filters</h3>
+<p>Standard CSS cannot match visible text directly, so QWeb allows a <code>css\=</code> locator to end with one text filter. These are QWeb extensions, not standard CSS pseudo-classes, and cannot be used directly with browser APIs such as <code>document.querySelector()</code>:</p>
+<ul>
+<li><code>:has-text("...")</code>: the element's visible text <strong>contains</strong> the given text.</li>
+<li><code>:text-is("...")</code>: the element's whole visible text <strong>equals</strong> the given text.</li>
+</ul>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="c">ClickElement</span><span class="p">    </span><span class="c">css\=div.card:has-text("Hello")</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="c">VerifyElement</span><span class="p">   </span><span class="c">css\=button:text-is("Save")</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="c">VerifyElement</span><span class="p">   </span><span class="c">css\=p:has-text('Say "hi"')</span>
+</code></pre></div>
+<ul>
+<li>Matching is always <strong>case-sensitive</strong>, and whitespace is trimmed and collapsed before comparing. The <code>PartialMatch</code> and <code>CaseInsensitive</code> settings and the <code>partial_match</code> argument don't affect text filters.</li>
+<li>If one match contains another (a card inside a card), only the <strong>innermost</strong> match is kept. <code>index</code> is applied after that. On a normal page, containment stops at a real shadow root. Salesforce Lightning synthetic shadow hides that relationship from the usual DOM check, so there QWeb uses the physical tree: a component wrapper and the element inside it do not both count.</li>
+<li>The filter must be the <strong>last</strong> part of the selector, only one filter is allowed, and it can't be combined with a selector list (<code>a, b</code>).</li>
+<li>The text can be in double or single quotes. To escape a quote inside the same kind of quotes, write <code>\\"</code> in Robot Framework source. Write two or more consecutive spaces as <code>${SPACE}</code>.</li>
+</ul>
+<div class="admonition note">
+<p class="admonition-title">tag argument</p>
+<p><code>tag=</code> is ignored with a <code>css\=</code> locator (a warning is logged). Put the tag or attribute in the selector instead: <code>css\=button[data-id\="save"]</code>.</p>
+</div>
+<div class="admonition note">
+<p class="admonition-title">element_type=css is deprecated</p>
+<p><code>GetWebElement    button.primary    element_type=css</code> still works but logs a deprecation warning. Use <code>GetWebElement    css\=button.primary</code> instead.</p>
+</div>
+<h3 id="css-and-shadow-dom">CSS and Shadow DOM</h3>
+<p>With <code>SetConfig    ShadowDOM    True</code>, CSS locators find elements inside open shadow roots, including nested ones. Closed shadow roots are not supported.</p>
+<p>Each selector is matched inside one real shadow root at a time (or the light DOM). A selector cannot continue from one tree into another, and shadow-piercing syntax such as &gt;&gt; or &gt;&gt;&gt; is not supported. To refer to the shadow host from inside its shadow root, use <code>:host()</code>.</p>
+<p>Salesforce Lightning synthetic shadow is different: the markup stays in the document, and <code>css\=</code> sees it without <code>ShadowDOM</code>, the same elements an XPath locator sees. See <a href="shadow_dom.html#synthetic-shadow">Synthetic shadow</a>.</p>
+<p>For example, suppose a <code>settings-panel</code> element is a shadow host, and its shadow root contains a <code>div.actions</code> with a Save button:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="c"># Works: .actions and button are in the same shadow root</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="c">ClickElement</span><span class="p">    </span><span class="c">css\=.actions button:text-is("Save")</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="c"># Fails: settings-panel is the shadow host, .actions is inside its shadow root</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="c">ClickElement</span><span class="p">    </span><span class="c">css\=settings-panel .actions button</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="c"># Works: :host() names the shadow host from inside</span>
+<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="c">ClickElement</span><span class="p">    </span><span class="c">css\=:host(settings-panel) .actions button</span>
 </code></pre></div>
 <div class="admonition warning">
-<p class="admonition-title">XPath does not work inside Shadow DOM</p>
-<p>XPath selectors cannot cross Shadow DOM boundaries.</p>
-<p>This is a <strong>browser-level technical limitation</strong>, not a QWeb restriction.<br />
-All modern browsers isolate Shadow DOM trees from XPath evaluation by design.</p>
-<p>Use QWeb Item selectors or text-based locators when working with <a href="shadow_dom.html">Shadow DOM </a> content.</p>
+<p class="admonition-title">XPath and native Shadow DOM</p>
+<p>XPath cannot find elements inside a real shadow root. It does see Lightning synthetic-shadow content, as <code>css\=</code> does. Use Text, Item or CSS locators for a real shadow root. See <a href="shadow_dom.html">Shadow DOM</a> for more information.</p>
 </div>
-<p><strong>Accuracy:</strong> Deterministic and precise if the XPath targets the correct element.<br />
-<strong>Resilience:</strong> Easily breaks if the DOM structure changes, wrappers are modified, or the layout is refactored.  <br />
-<strong>Maintainability:</strong> Debugging and repairing XPath usually takes longer than changing text or an attribute.</p>
+<ul>
+<li><strong>Accuracy:</strong> Provides precise control over element identification through explicit matching conditions.</li>
+<li><strong>Resilience:</strong> Depends on selector construction. Stable attribute-based selectors can be highly resilient, while dependencies on specific attribute names, DOM hierarchy or element positions introduce additional sensitivity to implementation changes.</li>
+<li><strong>Maintainability:</strong> Simple attribute-based selectors are easy to maintain. Complex structural selectors may require more effort to understand and update.</li>
+</ul>
 <div class="admonition tip">
 <p class="admonition-title">Syntax Note</p>
-<p>When using XPaths in Robot Framework, you often need to escape the equals sign (<code>\=</code>) if it's part of the locator string.</p>
+<p>Escape <strong>every</strong> equals sign in an XPath or CSS locator with a backslash (<code>\=</code>), including the one in the <code>xpath\=</code> and <code>css\=</code> prefixes. Otherwise Robot Framework reads the locator as a named argument and the keyword fails with an argument error.</p>
 </div>
 <h2 id="4-image-locators-bitmap">4. Image Locators (Bitmap)</h2>
 <p><strong>Keywords:</strong> <code>ClickIcon</code>, <code>VerifyIcon</code>  </p>
-<p>As a last resort, QWeb can find elements by comparing a reference image against the screen.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c">ClickIcon</span><span class="p">      </span><span class="c">user_avatar.png</span>
+<p>When elements cannot be reliably identified through the DOM, QWeb can locate them by comparing a reference image against the screen.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="c">ClickIcon</span><span class="p">      </span><span class="c">user_avatar.png</span>
 </code></pre></div>
-<p><strong>Accuracy:</strong> Depends on matching tolerance, rendering, and capture quality.  <br />
-<strong>Resilience:</strong> Image matching is sensitive to resolution, theme changes, and rendering differences. Use this only when absolutely necessary (e.g., verifying a specific logo or chart)<br />
-<strong>Maintainability:</strong> Requires recapturing assets and revalidating across environments.</p>
-<h2 id="summary-naming-conventions">Summary: Naming Conventions</h2>
-<p>QWeb keywords are named consistently to help you choose the right strategy:</p>
-<table>
-<thead>
-<tr>
-<th style="text-align: left;">Suffix</th>
-<th style="text-align: left;">Strategy</th>
-<th style="text-align: left;">Example</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align: left;"><strong>...Text</strong></td>
-<td style="text-align: left;">Visible UI Text</td>
-<td style="text-align: left;"><code>ClickText</code>, <code>VerifyText</code></td>
-</tr>
-<tr>
-<td style="text-align: left;"><strong>...Item</strong></td>
-<td style="text-align: left;">Attributes (Title/Alt)</td>
-<td style="text-align: left;"><code>ClickItem</code>, <code>IsItem</code></td>
-</tr>
-<tr>
-<td style="text-align: left;"><strong>...Element</strong></td>
-<td style="text-align: left;">XPath</td>
-<td style="text-align: left;"><code>ClickElement</code>, <code>VerifyElement</code></td>
-</tr>
-<tr>
-<td style="text-align: left;"><strong>...Icon</strong></td>
-<td style="text-align: left;">Image / Bitmap</td>
-<td style="text-align: left;"><code>ClickIcon</code>, <code>VerifyIcon</code></td>
-</tr>
-</tbody>
-</table>
+<ul>
+<li><strong>Accuracy:</strong> Depends on matching tolerance, rendering and reference image quality.</li>
+<li><strong>Resilience:</strong> Sensitive to resolution, display scaling, theme changes and rendering differences.</li>
+<li><strong>Maintainability:</strong> Visual changes may require recapturing reference images and revalidating them across environments.</li>
+</ul>
+<h2 id="5-keywords-that-work-with-several-locator-types">5. Keywords that work with several locator types</h2>
+<p>Some keywords are not tied to one family:</p>
+<ul>
+<li><strong>Input keywords</strong> (<code>TypeText</code>, <code>TypeSecret</code>, <code>VerifyInputValue</code>, <code>VerifyInputStatus</code>, <code>VerifyInputElement</code>, <code>GetInputValue</code>, <code>UploadFile</code>, <code>PressKey</code>) find the field by its label text, by an attribute value such as a placeholder, by an XPath (<code>//</code> or <code>xpath\=</code> prefix) or by a <code>css\=</code> locator. With an XPath or <code>css\=</code> locator the matched element itself is used, so it must be the input, textarea or editable element; <code>index</code> picks the match.</li>
+<li><strong>Dropdown and checkbox keywords</strong> (<code>DropDown</code>, <code>VerifySelectedOption</code>, <code>ClickCheckbox</code>, ...) find the field by its label text, by an attribute value or by an XPath.</li>
+<li><strong><code>GetWebElement</code>, <code>GetAttribute</code>, <code>VerifyAttribute</code> and <code>GetCoordinates</code></strong> use an XPath or a <code>css\=</code> locator by default. With <code>element_type</code> they search like the other families: <code>element_type=text</code>, <code>item</code>, <code>input</code>, <code>dropdown</code> or <code>checkbox</code>.</li>
+<li><strong><code>GetText</code> and <code>VerifyElementText</code></strong> find the element by its text, by an attribute value with <code>tag</code>, by an XPath (containing <code>//</code>) or by a <code>css\=</code> locator. With a <code>css\=</code> locator, <code>anchor</code> is the index of the match and <code>tag</code> is ignored.</li>
+<li><strong>...Element keywords</strong> also accept an attribute value with <code>tag</code>, e.g. <code>ClickElement    click_me    tag=button</code>.</li>
+</ul>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="c">TypeText</span><span class="p">            </span><span class="c">Username</span><span class="p">                       </span><span class="c">myusername@test.com</span><span class="p">    </span><span class="c"># label text</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="c">TypeText</span><span class="p">            </span><span class="c">xpath\=//input[@id\="user"]</span><span class="p">    </span><span class="c">myusername@test.com</span>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="c">TypeText</span><span class="p">            </span><span class="c">css\=input#user</span><span class="p">                </span><span class="c">myusername@test.com</span>
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="c">${elem}=</span><span class="p">            </span><span class="c">GetWebElement</span><span class="p">                  </span><span class="c">Log In</span><span class="p">                 </span><span class="c">element_type=text</span>
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="c">${elem}=</span><span class="p">            </span><span class="c">GetWebElement</span><span class="p">                  </span><span class="c">css\=button.login</span>
+<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="c">${price}=</span><span class="p">           </span><span class="c">GetText</span><span class="p">                        </span><span class="c">css\=#cart .total</span>
+<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="c">VerifyElementText</span><span class="p">   </span><span class="c">css\=li.item</span><span class="p">                   </span><span class="c">Item 2</span><span class="p">                 </span><span class="c">anchor=2</span>
+<a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a><span class="c">${value}=</span><span class="p">           </span><span class="c">GetAttribute</span><span class="p">                   </span><span class="c">Country</span><span class="p">                </span><span class="c">value</span><span class="p">    </span><span class="c">element_type=dropdown</span>
+</code></pre></div>
 
 
 

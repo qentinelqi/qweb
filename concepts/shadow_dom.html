@@ -699,13 +699,52 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#important-limitation" class="md-nav__link">
+  <a href="#what-can-search-inside-a-shadow-root" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Important Limitation
+        What can search inside a shadow root
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="What can search inside a shadow root">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#synthetic-shadow" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Synthetic shadow
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#telling-them-apart" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Telling them apart
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#css-locators" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CSS locators
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -1282,9 +1321,9 @@
 <h1 id="shadow-dom-support">Shadow DOM Support</h1>
 <p>Modern web applications (especially those built with Web Components) often use <strong>Shadow DOM</strong> to encapsulate styles and markup.</p>
 <h2 id="the-challenge">The Challenge</h2>
-<p>Elements inside a Shadow Root are isolated from the main document. Standard automation strategies (like <code>document.querySelector</code> or global XPaths) usually hit a brick wall—they simply cannot "see" inside the shadow root.</p>
+<p>Elements inside a real shadow root are isolated from the main document. XPath cannot see them, and a CSS selector cannot start in one tree and continue in another.</p>
 <h2 id="the-qweb-solution">The QWeb Solution</h2>
-<p>QWeb can pierce through Shadow DOM boundaries, but you must enable this feature explicitly because it changes the search scope.</p>
+<p>With Shadow DOM support enabled, Text, Item and CSS locators search the main document and every open shadow root, including nested ones. XPath does not. Turn the support on explicitly, because it changes the search scope.</p>
 <h3 id="enabling-support">Enabling Support</h3>
 <p>Use <code>SetConfig</code> to turn on Shadow DOM traversal.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="gh">*** Test Cases ***</span>
@@ -1297,20 +1336,37 @@
 <a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="p">    </span><span class="c"># Now QWeb can see elements inside shadow roots</span>
 <a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="p">    </span><span class="nf">VerifyText</span><span class="p">     </span><span class="s">Clear browsing data</span>
 </code></pre></div>
-<h2 id="important-limitation">Important Limitation</h2>
-<p>Because Shadow DOMs are designed to be isolated, <strong>XPaths do not work</strong> inside them.</p>
-<p>When testing Shadow DOM elements, you <strong>must</strong> use QWeb's native locators:</p>
+<h2 id="what-can-search-inside-a-shadow-root">What can search inside a shadow root</h2>
 <ul>
-<li>✅ <code>ClickText</code>, <code>VerifyText</code></li>
-<li>✅ <code>ClickItem</code>, <code>VerifyItem</code> (attributes)</li>
-<li>❌ <code>ClickElement xpath=...</code> (Will fail)</li>
+<li>Text keywords, such as <code>ClickText</code> and <code>VerifyText</code>.</li>
+<li>Item keywords, such as <code>ClickItem</code> and <code>VerifyItem</code>.</li>
+<li><code>css\=</code> locators, including on input keywords such as <code>TypeText</code>.</li>
+<li>XPath does not find elements inside a real shadow root. It does see Lightning synthetic-shadow content.</li>
 </ul>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c"># GOOD</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="c">ClickText</span><span class="p">      </span><span class="c">Save Settings</span>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="c"># BAD (Will not find element inside Shadow DOM)</span>
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="c">ClickElement</span><span class="p">   </span><span class="c">xpath=//button[@id='save']</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c">ClickText</span><span class="p">      </span><span class="c">Save Settings</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="c">ClickElement</span><span class="p">   </span><span class="c">css\=button#save</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="c"># Does not find a button that is inside a shadow root</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="c">ClickElement</span><span class="p">   </span><span class="c">xpath\=//button[@id\='save']</span>
 </code></pre></div>
+<h3 id="synthetic-shadow">Synthetic shadow</h3>
+<p>Salesforce Lightning synthetic shadow is not a real shadow root. The component markup stays in the document, and the page replaces <code>querySelectorAll</code> so a normal CSS search cannot see it. XPath never uses that function, so it still finds the markup.</p>
+<p>QWeb checks whether <code>querySelectorAll</code> is still the browser's own function. When the page has replaced it, a <code>css\=</code> locator searches that same document tree and finds the same elements as XPath, with <code>ShadowDOM</code> left off. A selector can cross a synthetic component, because the markup is in one document. On any other page the function is unchanged, and <code>css\=</code> stays a normal CSS search.</p>
+<p>A real open shadow root, including one inside a Lightning page, is separate from that tree. It still needs <code>ShadowDOM</code> on. The check does not turn that traversal on by itself.</p>
+<h3 id="telling-them-apart">Telling them apart</h3>
+<p>Judge the element you want to click, not the whole page. A Lightning page can contain both.</p>
+<p>In Chrome's Elements panel, a native shadow root is labeled <code>#shadow-root (open)</code>. Synthetic component markup is ordinary DOM and has no <code>#shadow-root</code> entry.</p>
+<p>An XPath locator is the same test from a script. If <code>xpath\=</code> finds the element, it is not inside a native shadow root. If XPath fails and <code>css\=</code> finds it only after <code>SetConfig    ShadowDOM    True</code>, it is inside a native open shadow root.</p>
+<p><code>element.shadowRoot</code> and <code>instanceof ShadowRoot</code> do not distinguish them on Lightning. Synthetic shadow replaces <code>ShadowRoot</code>, so a stand-in root passes that check too.</p>
+<h3 id="css-locators">CSS locators</h3>
+<p>The selector has to match inside one tree: the light DOM, or a single open shadow root. It can reach nested shadow roots, but it cannot start outside a root and continue inside it. Shadow-piercing syntax such as <code>&gt;&gt;</code> and <code>&gt;&gt;&gt;</code> is not supported, and neither are closed shadow roots, <code>::part()</code> or <code>::slotted()</code>.</p>
+<p>Text filters work the same way as elsewhere. See <a href="locators.html">Locator Strategies</a> for the selector syntax.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c">SetConfig</span><span class="p">       </span><span class="c">ShadowDOM</span><span class="p">    </span><span class="c">True</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="c"># .actions and the button are in the same shadow root</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="c">ClickElement</span><span class="p">    </span><span class="c">css\=.actions button:text-is("Save")</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="c"># settings-panel is the shadow host; .actions is inside its shadow root</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="c">ClickElement</span><span class="p">    </span><span class="c">css\=settings-panel .actions button</span>
+</code></pre></div>
+<p>Matches in the main document come first, then matches in shadow roots in document order. <code>index</code> counts in that order.</p>
 
 
 

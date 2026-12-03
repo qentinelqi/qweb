@@ -1231,23 +1231,25 @@
 
 <h1 id="qweb-reliable-web-automation">QWeb: Reliable Web Automation <img _ align="right" alt="QWeb Overview" src="assets/logo.png" width="75" /></h1>
 <h2 id="why-qweb">Why QWeb?</h2>
-<p>Traditional web automation often relies on brittle XPath or CSS selectors that break whenever the application layout changes. QWeb takes a different approach:</p>
+<p>QWeb is text-first. Tests describe what the user sees and does. CSS selectors, XPath and image comparison are available when a more precise match is needed.</p>
 <ul>
-<li><strong>Human-Readable Syntax:</strong> Write tests that read like sentences.</li>
-<li><strong>Smart Locators:</strong> QWeb prioritizes finding elements by <strong>visible text</strong> or valid attributes (like tooltips or ARIA labels), falling back to DOM targeting only when necessary.</li>
-<li><strong>Automatic Waits:</strong> Built-in retry logic in most keywords eliminates the need for flaky <code>Sleep</code> commands or explicit waits.</li>
-<li><strong>Automatic frame</strong> handling: automatically searches across all iframes without manual frame-switching.</li>
-<li><strong>Shadow DOM Support:</strong> Easily locate and interact with elements buried inside Shadow Roots without complex Javascript injection.</li>
+<li><strong>Human-readable syntax:</strong> Write tests that read like sentences.</li>
+<li><strong>Text-first locators:</strong> Find elements by visible text, labels, nearby anchors and attribute values such as tooltips and ARIA labels.</li>
+<li><strong>CSS and XPath:</strong> Use an explicit selector when text or attributes are not a unique, stable match. A well-built CSS selector can be more reliable than text.</li>
+<li><strong>Automatic waits:</strong> Built-in retry logic in most keywords reduces the need for explicit waits.</li>
+<li><strong>Automatic frame handling:</strong> Search across frames without manual frame switching.</li>
+<li><strong>Shadow DOM support:</strong> Text, Item and CSS locators can search open shadow roots when that support is enabled.</li>
 </ul>
 <p><img alt="QWeb Overview" src="assets/infograph2.png" width="100%" /></p>
 <h2 id="philosophy">Philosophy</h2>
-<p>QWeb is designed to give you the best of both worlds:</p>
+<p>Prefer the simplest locator that uniquely and reliably identifies the intended element. Text, attributes, CSS, XPath and images are different levels of abstraction, not a ranking of reliability.</p>
 <ol>
-<li><strong>Text-Based Automation (80–90%):</strong> For the majority of interactions, you simply tell QWeb what text to click or verify.</li>
-<li><strong>Precise Targeting (10–20%):</strong> For tricky elements without text, QWeb supports attributes, XPaths, and even image comparison.</li>
+<li><strong>Text and attributes:</strong> For most interactions, name the visible text or a descriptive attribute.</li>
+<li><strong>Explicit selectors:</strong> Use CSS or XPath when the match depends on structure or on stable attributes.</li>
+<li><strong>Images:</strong> Use image comparison when the element cannot be identified through the DOM.</li>
 </ol>
 <h2 id="quick-example">Quick Example</h2>
-<p>Here is how a simple login test looks in QWeb. Note the lack of complex selectors:</p>
+<p>A login written with the visible text on the page:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="gh">*** Settings ***</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kn">Library</span><span class="p">    </span><span class="nn">QWeb</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
