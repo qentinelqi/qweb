@@ -6,6 +6,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.9.0] - 2026-12-03
+
+### Added
+- CSS locators with the `css\=` prefix for the Element keywords, `GetWebElement`, `GetAttribute`, `VerifyAttribute`, `GetCoordinates`, `GetText`, `VerifyElementText`, the input keywords (`TypeText`, `TypeSecret`, `VerifyInputValue`, `VerifyInputStatus`, `VerifyInputElement`, `GetInputValue`, `UploadFile`, `PressKey`), `ClickCheckbox` and `DropDown`. A `css\=` locator waits, uses the same visibility rules, searches all frames and picks a match with `index`. See [CSS locators](https://qentinelqi.github.io/qweb/concepts/locators.html#3-element-locators-xpath-or-css).
+- `:has-text()` and `:text-is()` filters at the end of a `css\=` locator. Matching is case-sensitive, and `PartialMatch` and `CaseInsensitive` do not apply. If one match contains another, only the innermost is kept.
+- With `ShadowDOM` on, `css\=` searches open shadow roots. The selector stays inside one tree. On Salesforce Lightning synthetic shadow, `css\=` finds the same elements as XPath with `ShadowDOM` left off. A real open shadow root still needs the setting.
+
+### Changed
+- `element_type=css` is deprecated. It still works and logs a warning. Use the `css\=` prefix.
+- A `css\=` locator with invalid syntax fails immediately instead of waiting out the timeout.
+- Missing tkinter no longer stops QWeb from importing on macOS and Windows. The `DEV_MODE` pause still needs tkinter and is skipped, with a warning, when it is missing. Linux still needs tkinter.
+
+### Fixed
+- **UploadFile** with an index locator now finds the file input across frames and inside a shadow root.
+- **ClickCheckbox** clicks the parent of a visually hidden checkbox (1×1 px, `display: none`, `visibility: hidden` or `opacity: 0`) when no label wraps it, so the page receives a click. Setting `.checked` is still the last step.
+
+### Removed
+- Official support for Python 3.10, which has reached end of life. Supported versions are 3.11–3.14.
+
 ## [3.8.3] - 2026-09-28
 
 ### Added

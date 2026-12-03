@@ -4,8 +4,8 @@
 
 Before installing QWeb, ensure your environment meets the following requirements:
 
-*   **Python:** Versions 3.10 – 3.13
-*   **Robot Framework:** Version 5.0.1 or above
+*   **Python:** Versions 3.11 – 3.13
+*   **Robot Framework:** Version 7.0 or above
 
 !!! warning "macOS Apple Silicon (M1/M2/M3)"
     Support for Macs with Apple Silicon requires **macOS 12 (Monterey)** or above. If you are on an older version, a custom installation may be required.
