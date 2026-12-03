@@ -19,6 +19,7 @@ from typing import Optional, Callable, Any, Union
 
 import math
 from robot.api import logger
+from selenium.webdriver.remote.webdriver import WebDriver
 from selenium.webdriver.remote.webelement import WebElement
 from selenium.webdriver.common.by import By
 from selenium.common.exceptions import (
@@ -35,9 +36,11 @@ from QWeb.internal.exceptions import (
     QWebStalingElementError,
     QWebValueError,
     QWebSearchingMode,
+    QWebInvalidSelectorError,
 )
 from QWeb.internal import browser, javascript, util
 from QWeb.internal.config_defaults import CONFIG
+from QWeb.internal.locator import Locator, parse_locator, is_css_locator
 
 ACTIVE_AREA_FUNCTION: Optional[Callable[..., Any]] = None
 DEFAULT_DISTANCE = 1000000.0  # Just some large number
@@ -160,7 +163,12 @@ def get_unique_element_by_xpath(
     index : int (Optional)
         Index of element to return if there are multiple.
     """
-    if xpath.startswith("xpath="):
+    locator_name = "XPath"
+    if is_css_locator(xpath):
+        parsed = parse_locator(xpath)
+        check_css_syntax(parsed)
+        locator_name = "Locator"
+    elif xpath.startswith("xpath="):
         xpath = xpath.split("=", 1)[1]
     try:
         index = int(index)
@@ -173,34 +181,74 @@ def get_unique_element_by_xpath(
             draw_borders(elements[index])
         return elements[index]
     elif not elements:
-        raise QWebElementNotFoundError("XPath {} did not find any elements".format(xpath))
+        raise QWebElementNotFoundError(
+            "{} {} did not find any elements".format(locator_name, xpath)
+        )
     raise QWebValueError(
-        f"XPath {xpath} matched {len(elements)} elements." f"Used index was {index+1}"
+        f"{locator_name} {xpath} matched {len(elements)} elements. " f"Used index was {index + 1}"
     )
 
 
-@frame.all_frames
-def get_webelements(xpath: str, **kwargs: Any) -> list[WebElement]:
-    """Get visible web elements that correspond to given XPath.
+def check_css_syntax(locator: Locator) -> None:
+    """Fail at once if a css= locator has invalid syntax.
 
-    To check that element is visible it is checked that it has width. This
-    does not handle all cases but it is fast so no need to modify if it
-    works. Replace the visibility check using WebElement's is_displayed
-    method if necessary.
+    Called before the frame search: the syntax is the same in every frame, and raising
+    inside a child frame would leave the driver in that frame.
+
+    Raises
+    ------
+    QWebInvalidSelectorError
+        Selector is not valid CSS. Not retried by the timeout decorator.
+    """
+    error = javascript.get_css_selector_error(locator.value)
+    if error:
+        raise QWebInvalidSelectorError(f"Invalid CSS selector in locator '{locator.raw}': {error}")
+
+
+def get_webelements(xpath: str, **kwargs: Any) -> list[WebElement]:
+    """Get visible web elements that correspond to given XPath or css= locator.
 
     Parameters
     ----------
     xpath : str
-        XPath expression without xpath= prefix.
+        XPath expression (with or without xpath= prefix) or CSS selector with css= prefix.
 
     Returns
     -------
     :obj:`list` of :obj:`WebElement`
         List of visible WebElements.
     """
+    if is_css_locator(xpath):
+        check_css_syntax(parse_locator(xpath))
+    return _get_webelements_from_frames(xpath, **kwargs)
+
+
+@frame.all_frames
+def _get_webelements_from_frames(xpath: str, **kwargs: Any) -> list[WebElement]:
+    """Get visible web elements that correspond to given XPath or css= locator.
+
+    To check that element is visible it is checked that it has width. This
+    does not handle all cases but it is fast so no need to modify if it
+    works. Replace the visibility check using WebElement's is_displayed
+    method if necessary.
+
+    Use get_webelements, which checks css= syntax before the frame search.
+
+    Parameters
+    ----------
+    xpath : str
+        XPath expression (with or without xpath= prefix) or CSS selector with css= prefix.
+
+    Returns
+    -------
+    :obj:`list` of :obj:`WebElement`
+        List of visible WebElements.
+    """
+    driver = browser.get_current_browser()
+    if is_css_locator(xpath):
+        return get_css_elements(driver, parse_locator(xpath), **kwargs)
     if xpath.startswith("xpath="):
         xpath = xpath.split("=", 1)[1]
-    driver = browser.get_current_browser()
     web_elements = driver.find_elements(By.XPATH, xpath)
     logger.trace("XPath {} matched {} WebElements".format(xpath, len(web_elements)))
     web_elements = get_visible_elements_from_elements(web_elements, **kwargs)
@@ -244,18 +292,21 @@ def get_webelements_in_active_area(xpath: str, **kwargs: Any) -> Optional[list[W
     Parameters
     ----------
     xpath : str
-        Xpath expression without xpath= prefix.
+        Xpath expression without xpath= prefix, or CSS selector with css= prefix.
+        CSS selectors are searched under the active area element as they are.
 
     Returns
     -------
     :obj:`list` of :obj:`WebElement`
         List of visible WebElements.
     """
+    css_locator = parse_locator(xpath) if is_css_locator(xpath) else None
     active_area_xpath = CONFIG["ActiveAreaXpath"]
     if ACTIVE_AREA_FUNCTION is not None:
         active_area = ACTIVE_AREA_FUNCTION()  # pylint:disable=E1102
         if active_area:
-            xpath = xpath.replace("//", ".//", 1)
+            if css_locator is None:
+                xpath = xpath.replace("//", ".//", 1)
         else:
             driver = browser.get_current_browser()
             active_area = driver.find_element(By.XPATH, active_area_xpath)
@@ -274,16 +325,60 @@ def get_webelements_in_active_area(xpath: str, **kwargs: Any) -> Optional[list[W
             return None
 
     try:
-        webelements = active_area.find_elements(By.XPATH, xpath)
-
-        logger.trace("XPath {} matched {} webelements".format(xpath, len(webelements)))
-        webelements = get_visible_elements_from_elements(webelements, **kwargs)
+        webelements = _find_visible_in_root(active_area, xpath, css_locator, **kwargs)
     except StaleElementReferenceException as se:
         raise QWebStalingElementError("Got StaleElementException") from se
     except (JavascriptException, InvalidSelectorException) as e:
         logger.debug("Got {}, returning None".format(e))
         webelements = None
     return webelements
+
+
+def _find_visible_in_root(
+    root: WebElement, xpath: str, css_locator: Optional[Locator], **kwargs: Any
+) -> list[WebElement]:
+    """Find visible elements under root by parsed css= locator or by XPath."""
+    if css_locator is not None:
+        return get_css_elements(root, css_locator, **kwargs)
+    webelements = root.find_elements(By.XPATH, xpath)
+    logger.trace("XPath {} matched {} webelements".format(xpath, len(webelements)))
+    return get_visible_elements_from_elements(webelements, **kwargs)
+
+
+def get_css_elements(
+    search_root: Union[WebDriver, WebElement], locator: Locator, **kwargs: Any
+) -> list[WebElement]:
+    """Find visible elements for a parsed css= locator under search_root.
+
+    With SetConfig ShadowDOM on, open shadow roots under search_root are searched too.
+    If the page replaced querySelectorAll (Lightning synthetic shadow), the search uses
+    the browser's own querySelectorAll so the flat tree matches what XPath sees. Real
+    shadow roots are still entered only when ShadowDOM is on.
+    Applies the same visibility rules as XPath searches, then the optional
+    :has-text() / :text-is() filter (innermost match wins).
+    """
+    pierce = bool(CONFIG["ShadowDOM"])
+    if javascript.query_selector_all_is_patched():
+        root = search_root if isinstance(search_root, WebElement) else None
+        web_elements = javascript.get_css_elements_synthetic(locator.value, root, pierce)
+    elif pierce:
+        root = search_root if isinstance(search_root, WebElement) else None
+        web_elements = javascript.get_css_elements_from_shadow_dom(locator.value, root)
+    else:
+        web_elements = search_root.find_elements(By.CSS_SELECTOR, locator.value)
+    logger.trace("CSS selector {} matched {} WebElements".format(locator.value, len(web_elements)))
+    web_elements = get_visible_elements_from_elements(web_elements, **kwargs)
+    text_filter = locator.text_filter
+    if text_filter is not None and web_elements:
+        web_elements = javascript.filter_elements_by_text(
+            web_elements, text_filter.kind, text_filter.text
+        )
+        logger.trace(
+            ':{}("{}") kept {} WebElements'.format(
+                text_filter.kind, text_filter.text, len(web_elements)
+            )
+        )
+    return web_elements
 
 
 def get_visible_elements_from_elements(

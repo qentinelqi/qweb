@@ -23,6 +23,7 @@ from QWeb.internal.exceptions import QWebInstanceDoesNotExistError, QWebElementN
 from QWeb.internal import element, text, javascript, util
 from QWeb.internal.table import Table
 from QWeb.internal.config_defaults import CONFIG
+from QWeb.internal.input_ import is_xpath_or_css_locator
 
 
 def is_checked(checkbox_element: WebElement) -> bool:
@@ -65,7 +66,7 @@ def get_checkbox_by_locator(locator: str, anchor: str) -> tuple[WebElement, None
     -------
     WebElement
     """
-    if locator.startswith("xpath=") or locator.startswith("//"):
+    if is_xpath_or_css_locator(locator):
         index = util.anchor_to_index(anchor)
         checkbox_element = element.get_unique_element_by_xpath(locator, index=index)
         # TODO: Check that the element is actually a checkbox
@@ -101,7 +102,7 @@ def get_checkbox_elements_from_all_documents(
     index = int(index) - 1
     css_selector = CONFIG["CssSelectors"]
     css = '[type="checkbox"], [role="checkbox"]'
-    if Table.is_table_coordinates(locator):
+    if not is_xpath_or_css_locator(locator) and Table.is_table_coordinates(locator):
         table = Table.ACTIVE_TABLE.update_table()
         if table is None:
             raise QWebInstanceDoesNotExistError("Table has not been defined with UseTable keyword")
@@ -112,7 +113,7 @@ def get_checkbox_elements_from_all_documents(
         if checkbox_elements:
             return checkbox_elements[index], locator_element
         raise QWebElementNotFoundError("No matching checkbox found")
-    if not css_selector or locator.startswith("xpath=") or locator.startswith("//"):
+    if not css_selector or is_xpath_or_css_locator(locator):
         checkbox_element, locator_element = get_checkbox_by_locator(locator, anchor=anchor)
     else:
         checkbox_element, locator_element = get_checkbox_by_css_selector(

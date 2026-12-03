@@ -14,6 +14,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ---------------------------
+import inspect
 import time
 import traceback
 import types
@@ -22,12 +23,19 @@ from typing import Any, Callable
 
 try:
     from robot.api import logger
-    from robot.libraries import Dialogs
+
+    # robot.libraries.Dialogs needs tkinter, which is missing from many Python
+    # builds (e.g. pyenv/Homebrew on macOS). It is only used for the DEV_MODE
+    # pause, so keep the rest of the library usable without it.
+    try:
+        from robot.libraries import Dialogs
+    except ImportError:  # includes ModuleNotFoundError
+        Dialogs = None  # type: ignore[assignment]
     from robot.libraries.BuiltIn import BuiltIn, RobotNotRunningError
     from robot.utils import timestr_to_secs as _timestr_to_secs
 
     from QWeb import custom_config
-    from QWeb.internal import util
+    from QWeb.internal import locator, util
     from QWeb.internal.config_defaults import CONFIG
     from QWeb.keywords import (
         ajax,
@@ -70,15 +78,15 @@ class QWeb:
     r"""
     .. image:: https://github.com/qentinelqi/qweb/raw/master/images/qweb_logo_256.png
 
-    QWeb is a powerful and versatile `Robot Framework <https://robotframework.org/>`_ library that
-    enables efficient and reliable web testing and automation. One of the key strengths of QWeb
-    is its intuitive and user-friendly syntax, which makes it easy to write and maintain complex
-    test cases.
+    QWeb is a `Robot Framework <https://robotframework.org/>`_ library for web testing and
+    automation. It can also be used directly from Python. Keywords describe the interaction,
+    and the keyword name tells which locator strategy is used.
 
     The library offers:
 
-    - **Intuitive Syntax**: User-friendly syntax for writing and maintaining complex test cases.
-    - **Smart locators**: Interact with web elements using natural language locators.
+    - **Human-readable syntax**: Keywords and locator arguments that describe the interaction.
+    - **Text-first locators**: Visible text, labels, nearby anchors and attribute values.
+      CSS and XPath when a more precise match is needed.
       | `Locators`_
     - **Anchors**: Used to pinpoint specific instances of web elements with the same locator.
       | `Anchors`_
@@ -111,21 +119,46 @@ class QWeb:
 
     Locator strategies
     ------------------
-    One of the greatest conceptual difference of QWeb compared to other web test automation
-    libraries is the use of UI texts as a locator when ever it’s possible.
-    With UI text as a locator there is no need to inspect html source, you can just use what
-    you see on the screen. On the other hand, textual locators are usually easier to maintain.
+    QWeb is text-first. A test can name what the user sees, and use an explicit selector when
+    that is the clearer way to identify the element.
 
-    There are situations where more complex locators (xpaths etc.) might be needed, but it’s
-    usually a small portion of test cases / steps. If you notice yourself using xpaths in most
-    steps, please consider re-factoring your test script implementation!
+    **Prefer the simplest locator that uniquely and reliably identifies the intended element.**
 
-    Here are four ways of finding elements. These are presented in order of preference of using
-    them:
+    Text and attribute locators keep test cases readable and reduce dependencies on the page
+    structure. CSS and XPath provide greater precision when the match depends on structure or
+    on stable attributes. These are different levels of abstraction, not a ranking of
+    reliability. A well-built CSS selector can be more reliable than a text locator.
+
+    **One keyword family per locator type**
+
+    QWeb has a separate keyword family for each kind of locator, and the end of the keyword name
+    tells which one is used:
+
+    =============  ==========================================  ==================================
+    Keywords       Locator                                     Examples
+    =============  ==========================================  ==================================
+    **\*Text**     Visible UI text                             ClickText, VerifyText, HoverText
+    **\*Item**     An attribute value (title, alt, id, ...)    ClickItem, VerifyItem, HoverItem
+    **\*Element**  XPath, or CSS selector with ``css\=``       ClickElement, VerifyElement
+    **\*Icon**     Reference image                             ClickIcon, VerifyIcon
+    =============  ==========================================  ==================================
+
+    This is why a QWeb locator needs no prefix or type hint, and QWeb never has to guess whether
+    ``Save`` is a text, an attribute value or a selector:
+
+    - Each family has search rules made for its locator type. **\*Text** keywords prefer
+      clickable elements when clicking and support textual anchors, **\*Item** keywords look
+      through attribute values of elements without visible text, and **\*Element** keywords
+      match exactly what the XPath or CSS selector says.
+    - The keyword name tells the reader what is being matched. ``ClickText    Save`` and
+      ``ClickItem    Save`` read differently, and a change from one to the other is visible in
+      the test.
+    - Settings and arguments stay meaningful for their family, for example ``PartialMatch`` for
+      texts or ``index`` for XPath and CSS matches.
 
     **Text**
 
-    The most preferred way is using UI texts as locators. Examples:
+    Visible text is often the simplest locator. Examples:
 
     .. code-block:: robotframework
 
@@ -138,11 +171,15 @@ class QWeb:
             # finds input field based on label
             TypeText            Username        myusername@test.com
 
-    **Attribute values**
+    **Attribute values (Item)**
 
     If there is no visible UI text available, it's possible to find elements using any attribute
     value the element has. In the simplest form you can hover over an element and see the alt
-    text/title value, if available.
+    text/title value, if available. **\*Item** keywords (ClickItem, VerifyItem, VerifyNoItem,
+    HoverItem, IsItem, ClickItemWhile, ClickItemUntil) match any attribute value of common
+    elements such as links, buttons, images, icons and list items. Typical targets are icons and
+    image buttons with a ``title``, ``alt``, ``aria-label`` or ``data-icon`` attribute. Use
+    ``tag`` to limit the search to one element type.
 
     Examples:
 
@@ -150,15 +187,17 @@ class QWeb:
 
         *** Test Cases ***
         Example test case using attribute values as locators
-            OpenBrowser    hrrps://www.google.com      chrome
+            OpenBrowser    https://www.google.com      chrome
             # finds input field based on attribute title value
             TypeText            Search                     Copado Robotic Testing
             ClickItem           Clear search
+            ClickItem           Reset       tag=custom_button
 
-    **Xpaths**
+    **Xpaths and CSS selectors (Element)**
 
-    Xpaths are also supported as locators. These are mostly used by QWords ending with
-    ***Element**.
+    Xpaths and CSS selectors (with the ``css\=`` prefix, see `Css_locators`_) are also supported as
+    locators. These are mostly used by QWords ending with ***Element**. A locator without a
+    prefix is an XPath. Every equal sign ``=`` in the locator must be escaped with a backslash.
 
     .. code-block:: robotframework
 
@@ -168,9 +207,11 @@ class QWeb:
             VerifyElement       //ul[@class\="product-list"]
             ClickText           Our Story
             VerifyNoElement     xpath\=//ul[@class\="product-list"]
+            VerifyElement       css\=ul.product-list > li
 
-    .. caution:: Xpath locators or keywords using them do not work in Shadow DOM. If your
-       web application uses Shadow DOM’s, use **\*Text** and **\*Item** keywords instead.
+    .. caution:: Xpath locators do not work in Shadow DOM. If your web application uses
+       Shadow DOM’s, use **\*Text** and **\*Item** keywords, or ``css\=`` locators with
+       basic selectors (see `Css_locators`_).
 
     **Icons / images**
 
@@ -191,6 +232,106 @@ class QWeb:
     .. note:: Keywords for using icons/images have a naming convention **\*Icon**.
       (ClickIcon, VerifyIcon etc.)
 
+    **Keywords that work with several locator types**
+
+    Some keywords are not tied to one family:
+
+    - Input keywords (TypeText, TypeSecret, VerifyInputValue, VerifyInputStatus,
+      VerifyInputElement, GetInputValue, UploadFile, PressKey) find the field by its label text,
+      by an attribute value such as a placeholder, by an XPath (``//`` or ``xpath\=`` prefix) or
+      by a ``css\=`` locator.
+    - Dropdown and checkbox keywords (DropDown, VerifySelectedOption, ClickCheckbox, ...) find
+      the field by its label text, by an attribute value or by an XPath.
+    - GetWebElement, GetAttribute, VerifyAttribute and GetCoordinates use an XPath or a
+      ``css\=`` locator by default. With ``element_type`` they search like the other families:
+      ``element_type=text``, ``item``, ``input``, ``dropdown`` or ``checkbox``.
+    - GetText and VerifyElementText find the element by its text, by an attribute value with
+      ``tag``, by an XPath (containing ``//``) or by a ``css\=`` locator.
+    - **\*Element** keywords also accept an attribute value with ``tag``, e.g.
+      ``ClickElement    click_me    tag=button``.
+
+    .. code-block:: robotframework
+
+        TypeText            Username                  myusername@test.com   # label text
+        TypeText            xpath\=//input[@id\="user"]    myusername@test.com
+        TypeText            css\=input#user          myusername@test.com
+        ${elem}=            GetWebElement             Log In          element_type=text
+        ${elem}=            GetWebElement             css\=button.login
+        ${price}=           GetText                   css\=#cart .total
+        ${value}=           GetAttribute              Country         value    element_type=dropdown
+
+    .. _Css_locators:
+
+    CSS locators
+    ------------
+    Keywords ending with **\*Element** (ClickElement, VerifyElement, VerifyNoElement, IsElement,
+    RightClick, HoverElement, GetElementCount) as well as GetWebElement, GetAttribute,
+    VerifyAttribute, GetCoordinates, GetText, VerifyElementText and the input keywords (TypeText,
+    TypeSecret, VerifyInputValue, VerifyInputStatus, VerifyInputElement, GetInputValue,
+    UploadFile, PressKey) accept a CSS selector when the locator starts with ``css\=``.
+    Without a prefix, a locator is still an XPath for the **\*Element** keywords, and a text,
+    an attribute value or an XPath for the other keywords.
+
+    .. code-block:: robotframework
+
+        ClickElement      css\=button.primary
+        VerifyElement     css\=#user-menu > li:nth-child(2)
+        ClickElement      css\=input[name\="email"]
+        ClickElement      css\=li.item          index=2
+        ${total}=         GetText               css\=#cart .total
+        VerifyElementText css\=li.item          Item 2    anchor=2
+        TypeText          css\=input[name\="email"]    user@example.com
+
+    .. important:: Every equal sign ``=`` in the locator must be escaped with a backslash,
+       including the one after ``css``: ``css\=input[name\="email"]``. Otherwise Robot Framework
+       reads the locator as a named argument. The same rule applies to XPaths.
+
+    A ``css\=`` locator works like an XPath locator: the keyword waits until the timeout, uses the
+    same visibility rules, searches all frames and picks a match with ``index`` (``anchor`` in
+    GetText and VerifyElementText, where it must be a number). The matched element itself is
+    used: ClickElement doesn't look for a clickable parent or child, and TypeText doesn't look
+    for the closest input field, so the selector must match the input, textarea or editable
+    element.
+    A valid selector that matches nothing is retried until the timeout, but a selector with
+    invalid syntax (for example ``css\=div[``) fails at once.
+
+    The ``tag`` argument is ignored with a ``css\=`` locator, with a warning in the log.
+    Put the tag or attribute into the selector instead, e.g.
+    ``css\=button[data-id\="save"]``. ``element_type=css`` still works but is deprecated.
+
+    **Text filters**
+
+    Plain CSS can't match text, so a ``css\=`` locator can end with one text filter:
+
+    - ``:has-text("...")``: the element's visible text contains the given text.
+    - ``:text-is("...")``: the element's whole visible text equals the given text.
+
+    .. code-block:: robotframework
+
+        ClickElement      css\=div.card:has-text("Hello")
+        VerifyElement     css\=button:text-is("Save")
+        VerifyElement     css\=p:has-text('Say "hi"')
+
+    - Matching is always case-sensitive. Whitespace in the element's text is trimmed and
+      collapsed before comparing. The ``PartialMatch`` and ``CaseInsensitive`` settings and the
+      ``partial_match`` argument don't affect text filters. (Anchor texts still follow them.)
+    - If one match contains another, for example a card inside a card, only the innermost one
+      is kept. ``index`` is applied after that.
+    - The filter must be the last part of the selector. Only one filter is allowed per locator,
+      and it can't be combined with a selector list (``css\=a, b:has-text("x")``).
+    - The text can be in double or single quotes. Inside the quotes a backslash escapes the
+      next character; in Robot Framework source write it as ``\\``, e.g.
+      ``:has-text("Say \\"hi\\"")``. Write two or more consecutive spaces as ``${SPACE}``.
+
+    **Shadow DOM**
+
+    With ``SetConfig    ShadowDOM    True``, ``css\=`` locators also search open shadow roots.
+    Each shadow tree is searched on its own, so a selector can't cross a shadow boundary:
+    ``css\=button.save`` finds a button inside a component's shadow root, but
+    ``css\=my-component button.save`` doesn't. Closed shadow roots, ``::part()`` and
+    ``::slotted()`` are not supported. Matches in the main document come first, then matches in
+    shadow roots in document order; ``index`` counts in that order.
+
     .. _Anchors:
 
     Anchors
@@ -210,7 +351,7 @@ class QWeb:
     Shadow DOM is a web standard that allows for encapsulation of styling and markup in web
     components. It's like a lightweight document inside the main document, with its own set of
     elements. Elements inside a shadow DOM are not directly accessible using traditional locators
-    like XPath or CSS selectors.
+    like XPath, and a plain CSS selector only searches one tree at a time.
 
     Special methods or settings are often required in automation frameworks to interact with
     elements inside a shadow DOM. QWeb provides support for elements inside a shadow DOM, which are
@@ -222,7 +363,8 @@ class QWeb:
 
     .. tip::
        Any QWeb keyword accepting locator as a **text** or **attribute value** will work with
-       elements inside a shadow DOM.
+       elements inside a shadow DOM. ``css\=`` locators work too, as long as the selector
+       doesn't cross a shadow boundary (see `Css_locators`_).
 
     .. important:: SetConfig ShadowDOM    True    must be used to enable element search inside
        a shadow DOM
@@ -381,6 +523,12 @@ class QWeb:
 
                 devmode = util.par2bool(util.get_rfw_variable_value("${DEV_MODE}", False))
                 if devmode and not config.get_config("Debug_Run"):
+                    if Dialogs is None:
+                        logger.warn(
+                            "DEV_MODE pause on failure requires tkinter, which is not "
+                            "available in this Python installation. Skipping pause."
+                        )
+                        raise
                     Dialogs.pause_execution(
                         "Keyword {} {} {} failed. \n" "Got {}".format(
                             str(keyword_method).split(" ")[1].upper(), str(args), str(kwargs), e
@@ -410,9 +558,15 @@ class QWeb:
         locator.
         """
 
+        uses_css_locator = keyword_method.__name__ in locator.CSS_LOCATOR_KEYWORDS.get(
+            keyword_method.__module__, ()
+        )
+
         @wraps(keyword_method)  # Preserves docstring of the original method.
         def create_xpath(*args: Any, **kwargs: Any) -> Callable[..., Any]:
             """Handle xpath before passing it to keyword."""
+            if uses_css_locator:
+                QWeb._drop_kwargs_ignored_with_css(keyword_method, args, kwargs)
             args_list = list(args)
             if "selector" in kwargs:
                 attr_value = str(args_list[0])
@@ -422,6 +576,34 @@ class QWeb:
             return keyword_method(*args, **kwargs)
 
         return create_xpath
+
+    @staticmethod
+    def _drop_kwargs_ignored_with_css(
+        keyword_method: Callable[..., Any], args: tuple, kwargs: dict
+    ) -> None:
+        """Remove selector= and tag= when a keyword gets a css= locator.
+
+        Both would turn the locator into an attribute search, so they are ignored
+        with a warning. Not applied when element_type is given (locator is then
+        a text, input label etc.).
+        """
+        if not any(name in kwargs for name in locator.IGNORED_WITH_CSS):
+            return
+        try:
+            bound = inspect.signature(keyword_method).bind_partial(*args, **kwargs)
+        except TypeError:
+            return  # let the keyword report the argument error
+        first_arg = next(iter(bound.arguments.values()), None)
+        if not locator.is_css_locator(first_arg) or bound.arguments.get("element_type"):
+            return
+        for name in locator.IGNORED_WITH_CSS:
+            if name in kwargs:
+                del kwargs[name]
+                logger.warn(
+                    f"{name}= is ignored with a css= locator ({first_arg}). "
+                    "Put the tag or attribute in the selector instead, "
+                    'e.g. css\\=button.primary or css\\=[data-id\\="x"].'
+                )
 
     def _is_run_on_failure_keyword(self, method: Callable[..., Any]) -> bool:
         """Helper function to find out if method name is the

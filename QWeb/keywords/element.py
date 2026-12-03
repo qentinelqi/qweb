@@ -21,12 +21,27 @@ from typing import Union, Optional, Dict
 from selenium.webdriver.remote.webelement import WebElement
 from selenium.webdriver.support.select import Select
 
+from robot.api import logger
 from robot.api.deco import keyword
 from QWeb.internal.exceptions import QWebValueError, QWebElementNotFoundError
 from QWeb.internal import element, decorators, actions, text, input_, dropdown, checkbox
 from QWeb.internal.config_defaults import CONFIG
+from QWeb.internal.locator import is_css_locator
 
 import time
+
+_ELEMENT_TYPE_CSS_WARNED = False
+
+
+def _warn_element_type_css_deprecated() -> None:
+    """Log the element_type=css deprecation warning once per run."""
+    global _ELEMENT_TYPE_CSS_WARNED  # pylint: disable=global-statement
+    if not _ELEMENT_TYPE_CSS_WARNED:
+        _ELEMENT_TYPE_CSS_WARNED = True
+        logger.warn(
+            "element_type=css is deprecated, use the css\\= prefix instead, "
+            "e.g. GetWebElement    css\\=button.primary"
+        )
 
 
 @keyword(tags=["Interaction"])
@@ -38,7 +53,7 @@ def click_element(
     index: int = 1,
     **kwargs,
 ) -> None:
-    r"""Click element specified by xpath.
+    r"""Click element specified by XPath or CSS selector.
 
     Examples
     --------
@@ -47,6 +62,9 @@ def click_element(
         ClickElement          click_me      tag=button
         ClickElement          //*[@id\="click_me"]
         ClickElement          xpath\=//*[@id\="click_me"]
+        ClickElement          css\=button.primary
+        ClickElement          css\=li.item    index=2
+        ClickElement          css\=div.card:has-text("Hello")
         # using WebElement instance
         ${elem}=              GetWebElement    Click Me    element_type=text
         ClickElement          ${elem}
@@ -67,7 +85,8 @@ def click_element(
     Parameters
     ----------
     xpath : str | selenium.webdriver.remote.webelement.WebElement
-        Xpath expression with or without xpath= prefix. The equal sign "=" must be escaped
+        XPath expression with or without xpath= prefix, or a CSS selector with css= prefix
+        (see `CSS locators <#css-locators>`_). Every equal sign "=" in the locator must be escaped
         with a "\\".
         Can also be a WebElement instance returned by GetWebElement keyword or javascript.
     timeout : int
@@ -121,11 +140,13 @@ def right_click(
         RightClick          click_me      tag=button
         RightClick          //*[@id\="click_me"]
         RightClick          xpath\=//*[@id\="click_me"]
+        RightClick          css\=#click_me
 
     Parameters
     ----------
     xpath : str
-        Xpath expression with or without xpath= prefix. The equal sign "=" must be escaped
+        XPath expression with or without xpath= prefix, or a CSS selector with css= prefix
+        (see `CSS locators <#css-locators>`_). Every equal sign "=" in the locator must be escaped
         with a "\\".
     timeout : int
         How long we wait before failing.
@@ -160,19 +181,21 @@ def hover_element(
     index: int = 1,
     **kwargs,
 ) -> None:
-    r"""Hover the element specified by the xpath selector.
+    r"""Hover the element specified by XPath or CSS selector.
 
     Examples
     --------
     .. code-block:: robotframework
 
         HoverElement          //*[@id\="hover_me"]
-        HoverElement          xpath\=//*[@id="hover_me"]
+        HoverElement          xpath\=//*[@id\="hover_me"]
+        HoverElement          css\=#hover_me
 
     Parameters
     ----------
     xpath : str | selenium.webdriver.remote.webelement.WebElement
-        Xpath expression with or without xpath= prefix. The equal sign "=" must be escaped
+        XPath expression with or without xpath= prefix, or a CSS selector with css= prefix
+        (see `CSS locators <#css-locators>`_). Every equal sign "=" in the locator must be escaped
         with a "\\".
         Can also be a WebElement instance returned by GetWebElement keyword or javascript.
     timeout : int
@@ -226,12 +249,14 @@ def get_element_count(
     .. code-block:: robotframework
 
         ${COUNT}    GetElementCount       //*[@id\="Foo"]
+        ${COUNT}    GetElementCount       css\=li.item
         ${COUNT}    GetElementCount       Foo    tag=div
 
     Parameters
     ----------
     locator : str
-        Xpath or some attribute value of element. When using XPaths, the equal sign "=" must be
+        XPath, CSS selector with css\\= prefix (see `CSS locators <#css-locators>`_)
+        or some attribute value of element. Every equal sign "=" in the locator must be
         escaped with a "\\".
     timeout : str | int
         How long we try to find text before failing. Default 10 (seconds)
@@ -267,11 +292,14 @@ def is_element(
 
         $note_visible=  IsElement        Paused
         $note_visible=  IsElement        Paused     5s
+        $note_visible=  IsElement        css\=#note.paused
 
     Parameters
     ----------
     xpath : str
-        Xpath to be searched from the screen.
+        XPath expression with or without xpath= prefix, or a CSS selector with css= prefix
+        (see `CSS locators <#css-locators>`_). Every equal sign "=" in the locator must be escaped
+        with a "\\".
 
     timeout : str | int
         How long we wait for text to appear before returning. Default 0.1s
@@ -311,6 +339,8 @@ def verify_element(xpath: str, timeout: Union[int, float, str] = 0, **kwargs) ->
     .. code-block:: robotframework
 
        VerifyElement          //*[@id\="wait_me"]
+       VerifyElement          css\=#wait_me
+       VerifyElement          css\=div.card:text-is("Hello")
 
     This keyword has timeout functionality. If the element is not visible after
     given timeout, error is raised.
@@ -323,7 +353,9 @@ def verify_element(xpath: str, timeout: Union[int, float, str] = 0, **kwargs) ->
     Parameters
     ----------
     xpath : str
-        Xpath expression without xpath= prefix. The equal sign "=" must be escaped with a "\\".
+        XPath expression with or without xpath= prefix, or a CSS selector with css= prefix
+        (see `CSS locators <#css-locators>`_). Every equal sign "=" in the locator must be escaped
+        with a "\\".
     timeout : str | int
         Timeout for finding the element. If the element is not visible after
         given timeout, error is raised. The str is converted to integer
@@ -374,6 +406,7 @@ def verify_no_element(
     .. code-block:: robotframework
 
         VerifyNoElement          //*[@id\="do_not_wait_me"]
+        VerifyNoElement          css\=#do_not_wait_me
 
     This keyword has timeout functionality. If the element is still visible after
     given timeout, error is raised.
@@ -386,7 +419,9 @@ def verify_no_element(
     Parameters
     ----------
     xpath : str
-        Xpath expression without xpath= prefix. The equal sign "=" must be escaped with a "\\".
+        XPath expression with or without xpath= prefix, or a CSS selector with css= prefix
+        (see `CSS locators <#css-locators>`_). Every equal sign "=" in the locator must be escaped
+        with a "\\".
     timeout : str | int
         Timeout for the element to disappear. If the element is visible after
         given timeout, error is raised. The str is converted to integer
@@ -443,6 +478,7 @@ def get_webelement(
         ${list of elems}    GetWebelement          click_me      tag=button
         ${list of elems}    GetWebelement          //*[@id\="click_me"]
         ${list of elems}    GetWebelement          xpath\=//*[@id\="click_me"]
+        ${list of elems}    GetWebelement          css\=button.primary
         # return elements only from the first frame with matching elements
         ${list of elems}    GetWebelement          xpath\=//*[@id\="click_me"]   all_frames=False
 
@@ -468,7 +504,10 @@ def get_webelement(
 
     .. code-block:: robotframework
 
-        ${elem}      GetWebelement          input[type=button]:nth-child(10)    element_type=css
+        ${elem}      GetWebelement          css\=input[type\=button]:nth-child(10)
+
+    .. note:: ``element_type=css`` is deprecated. It still works, but logs a warning.
+       Use the ``css\=`` prefix instead, without element_type.
 
     All flags are available for using (timeout, anchor, index, visibility, parent, child etc.).
     in same way as you are using those with Qwords like ClickText/Item, TypeText, Dropdown etc.
@@ -476,13 +515,15 @@ def get_webelement(
     Parameters
     ----------
     locator : str
-        Visible text, attribute value or Xpath expression with or without xpath= prefix.
-        The equal sign "=" must be escaped with a "\\".
+        Visible text, attribute value, Xpath expression with or without xpath= prefix,
+        or CSS selector with css= prefix (see `CSS locators <#css-locators>`_).
+        Every equal sign "=" in the locator must be escaped with a "\\".
     anchor : int
         Used when element_type is defined. Default=1 (first match)
     element_type : string
         Define element type/preferred searching method
-        (available types: text, input, checkbox, item, dropdown or css).
+        (available types: text, input, checkbox, item, dropdown;
+        css is deprecated, use the css\= prefix in locator instead).
     all_frames : bool
         In cases where list is expected to be returned, traverse through all frames
         (True) or stop on the first frame which contains matching elements (False).
@@ -519,7 +560,10 @@ def get_webelement(
                 locator, anchor, **kwargs
             )[0]
         elif element_type.lower() == "css":
-            web_element_list = element.get_webelements_by_css(locator, **kwargs)
+            # Deprecated: same search as a css= locator without element_type
+            _warn_element_type_css_deprecated()
+            css_locator = locator if is_css_locator(locator) else f"css={locator}"
+            web_element_list = element.get_webelements(css_locator, **kwargs)
             if web_element_list:
                 web_elements = element.get_element_by_index(web_element_list, kwargs["index"])
             else:
@@ -570,6 +614,7 @@ def get_attribute(
         ${attribute_value}  GetAttribute            click_me     id         tag=button
         ${attribute_value}  GetAttribute            //*[@id\="click_me"]    id
         ${attribute_value}  GetAttribute            xpath\=//*[@id\="click_me"] name
+        ${attribute_value}  GetAttribute            css\=#click_me    name
         # Get id attribute value from 3rd matching element
         ${attribute_value}  GetAttribute            //button    id  index=3
 
@@ -595,7 +640,10 @@ def get_attribute(
 
     .. code-block:: robotframework
 
-        ${attribute_value}  GetAttribute          input[type=button]   value    element_type=css
+        ${attribute_value}  GetAttribute          css\=input[type\=button]   value
+
+    .. note:: ``element_type=css`` is deprecated. It still works, but logs a warning.
+       Use the ``css\=`` prefix instead, without element_type.
 
     All flags are available for using (timeout, anchor, index, visibility, parent, child etc.).
     in same way as you are using those with Qwords like ClickText/Item, TypeText, Dropdown etc.
@@ -603,15 +651,17 @@ def get_attribute(
     Parameters
     ----------
     locator : str
-        Visible text, attribute value or Xpath expression with or without xpath= prefix.
-        The equal sign "=" must be escaped with a "\\".
+        Visible text, attribute value, Xpath expression with or without xpath= prefix,
+        or CSS selector with css= prefix (see `CSS locators <#css-locators>`_).
+        Every equal sign "=" in the locator must be escaped with a "\\".
     attribute: str
         Attribute which value we want to get.
     anchor : int
         Used when element_type is defined. Default=1 (first match)
     element_type : string
         Define element type/preferred searching method
-        (available types: text, input, checkbox, item, dropdown or css).
+        (available types: text, input, checkbox, item, dropdown;
+        css is deprecated, use the css\= prefix in locator instead).
     timeout : int
         How long we wait element to appear. Default=10 sec
     kwargs :
@@ -672,6 +722,7 @@ def verify_attribute(
 
         VerifyAttribute     click_me                        id    my_button   tag=button
         VerifyAttribute     //*[@id\="click_me"]            name    click_here
+        VerifyAttribute     css\=#click_me                  name    click_here
         VerifyAttribute     xpath\=//*[@id\="click_me"]     name    click_here
 
     GetAttribute using element_type attribute to locate element.
@@ -696,7 +747,10 @@ def verify_attribute(
 
     .. code-block:: robotframework
 
-        VerifyAttribute          input[type=button]   value    Click Me     element_type=css
+        VerifyAttribute          css\=input[type\=button]   value    Click Me
+
+    .. note:: ``element_type=css`` is deprecated. It still works, but logs a warning.
+       Use the ``css\=`` prefix instead, without element_type.
 
     All flags are available for using (timeout, anchor, index, visibility, parent, child etc.).
     in same way as you are using those with Pacewords like ClickText/Item, TypeText, Dropdown etc.
@@ -724,8 +778,9 @@ def verify_attribute(
     Parameters
     ----------
     locator : str
-        Visible text, attribute value or Xpath expression with or without xpath= prefix.
-        The equal sign "=" must be escaped with a "\\".
+        Visible text, attribute value, Xpath expression with or without xpath= prefix,
+        or CSS selector with css= prefix (see `CSS locators <#css-locators>`_).
+        Every equal sign "=" in the locator must be escaped with a "\\".
     attribute: str
         Attribute which value we want to get.
     value: str
@@ -734,7 +789,8 @@ def verify_attribute(
         Used when element_type is defined. Default=1 (first match)
     element_type : string
         Define element type/preferred searching method
-        (available types: text, input, checkbox, item, dropdown or css).
+        (available types: text, input, checkbox, item, dropdown;
+        css is deprecated, use the css\= prefix in locator instead).
     timeout : int
         How long we wait element to appear. Default=10 sec
     kwargs :
@@ -798,6 +854,7 @@ def get_coordinates(
 
         &{coords}=    GetCoordinates          //*[@id\="click_me"]
         &{coords}=    GetCoordinates          xpath\=//*[@id\="click_me"]
+        &{coords}=    GetCoordinates          css\=#click_me
 
 
     Using element_type attribute to locate element.
@@ -841,13 +898,15 @@ def get_coordinates(
     Parameters
     ----------
     locator : str
-        Visible text, attribute value Xpath expression or WebElement.
+        Visible text, attribute value, Xpath expression, CSS selector with css= prefix
+        or WebElement.
         See GetWebElement for more information.
     anchor : int
         Used when element_type is defined. Default=1 (first match)
     element_type : string
         Define element type/preferred searching method
-        (available types: text, input, checkbox, item, dropdown or css).
+        (available types: text, input, checkbox, item, dropdown;
+        css is deprecated, use the css\= prefix in locator instead).
     overlay_offset: int
         A positive integer representing the offset to adjust the scroll position
         if a top bar or overlay obscures the element.
