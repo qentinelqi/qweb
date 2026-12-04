@@ -16,8 +16,7 @@
 # ---------------------------
 """Keywords for controlling debugger."""
 
-import pyautogui
-from DebugLibrary import DebugLibrary
+from RobotDebug import RobotDebug
 from robot.api.deco import keyword
 from robot.api import logger
 from selenium.common.exceptions import JavascriptException
@@ -26,18 +25,24 @@ from QWeb.internal.javascript import create_toast_notification as _toast
 
 cur_timeout = 0
 cur_mode = None
+# Shell opened by the latest Debug On. RobotDebug has no end_debug(); the
+# active command object can queue "exit", which the shell reads on its next loop.
+_shell: RobotDebug | None = None
 
 
 @keyword(tags=("Debug", "Error handling"))
 def debug_on(mode: str = "draw") -> None:
     r"""Start debugger with drawing mode and set default timeout down to 2 sec.
 
+    SearchMode, DefaultTimeout and Debug_Run are restored when the shell exits,
+    including when it is closed with ``exit``.
+
     Examples
     --------
     .. code-block:: robotframework
 
-       debugon    #Start debugger and set timeout to 2sec.
-       debugon    debug   #Start debugger with SearchMode debug and set timeout to 2sec.
+       debugon    # Start debugger and set timeout to 2sec.
+       debugon    debug   # Start debugger with SearchMode debug and set timeout to 2sec.
 
     Parameters
     ----------
@@ -49,9 +54,11 @@ def debug_on(mode: str = "draw") -> None:
     ----------------
     \`DebugOff\`
     """
-    dbg = DebugLibrary()
+    global _shell  # pylint: disable=global-statement
     global cur_mode  # pylint: disable=global-statement
     global cur_timeout  # pylint: disable=global-statement
+    dbg = RobotDebug()
+    _shell = dbg
     cur_mode = CONFIG.get_value("SearchMode")
     cur_timeout = CONFIG.get_value(  # type: ignore[assignment]
         "DefaultTimeout"
@@ -60,12 +67,18 @@ def debug_on(mode: str = "draw") -> None:
     CONFIG.set_value("DefaultTimeout", 2)
     CONFIG.set_value("Debug_Run", True)
     dbg.debug()
-    CONFIG.set_value("DefaultTimeout", cur_timeout)
+    # Shell has already returned. debug_off restores the saved settings.
+    # A second exit queued onto the finished shell is discarded, because the
+    # next Debug On creates a new command object.
+    debug_off()
 
 
 @keyword(tags=("Debug", "Error handling"))
 def debug_off() -> None:
     r"""Exit debugger. Set timeout and SearchMode back to default.
+
+    Closes the interactive shell directly. Sending Ctrl+D does not reach the
+    shell in integrated terminals such as Cursor.
 
     Examples
     --------
@@ -80,7 +93,9 @@ def debug_off() -> None:
     CONFIG.set_value("SearchMode", cur_mode)
     CONFIG.set_value("DefaultTimeout", cur_timeout)
     CONFIG.set_value("Debug_Run", False)
-    pyautogui.hotkey("ctrl", "D")
+    if _shell is not None and _shell.debug_cmd is not None:
+        # Queued "exit" is consumed on the next shell loop, after this keyword returns.
+        _shell.debug_cmd.append_exit()
 
 
 @keyword(tags=("Debug", "Notify"))
