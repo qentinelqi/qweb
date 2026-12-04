@@ -132,7 +132,26 @@ def kw_docs(ctx):
     Args:
         ctx: The context instance (passed automatically)
     """
-    ctx.run([python_exe, "-m", "robot.libdoc", "-F", "REST", "QWeb", "./docs/QWeb.html"], title="Generating keyword documentation")
+    ctx.run([python_exe, "-m", "robot.libdoc", "-F", "REST", "QWeb", "./docs/QWeb.html"], title="Generating keyword documentation (html)")
+    # Ask python_exe, not this process. `duty` can be running under a pyenv
+    # or venv interpreter that is not the one Libdoc is launched with.
+    # Libdoc's Markdown format was added in Robot Framework 7.5.
+    version = subprocess.check_output(
+        [python_exe, "-c", "from robot.version import get_version; print(get_version(naked=True))"],
+        text=True,
+    ).strip()
+    major, minor, *_ = (int(part) for part in version.split("."))
+    if (major, minor) >= (7, 5):
+        # .txt, not .md. Zensical renders every docs/*.md file as a page and
+        # would replace the static QWeb.html. A .txt file is copied unchanged,
+        # the same way llms.txt and llms-full.txt are published.
+        ctx.run(
+            [python_exe, "-m", "robot.libdoc", "-f", "MARKDOWN", "-F", "REST", "QWeb", "./docs/QWeb.md.txt"],
+            title="Generating keyword documentation (markdown)",
+        )
+    else:
+        print(f"Skipping Markdown keyword docs. Libdoc's Markdown format needs Robot Framework 7.5 or newer (installed: {version}).")
+
 
 @duty
 def create_dist(ctx):
