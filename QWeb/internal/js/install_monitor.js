@@ -44,6 +44,9 @@ return (function (debug = false) {
 			XMLHttpRequest.prototype.open = function() {
 				const returnVal = _open.apply(this, arguments);
 				try {
+					// A synchronous request (open(..., false)) has ended by the time send() returns,
+					// so it is never counted: nothing would uncount it.
+					this.__xhrSync = (arguments[2] === false);
 					if (!this.__xhrOpened) {
 						_addEventListener.call(this, "loadend", done);
 						_addEventListener.call(this, "abort", done);
@@ -75,7 +78,7 @@ return (function (debug = false) {
 							}
 						} catch(e) {}
 					}
-					if (this.__xhrOpened && !isLongPolling && !this.__xhrSent) {
+					if (this.__xhrOpened && !isLongPolling && !this.__xhrSync && !this.__xhrSent) {
 						try {
 							this.__xhrSent = true;
 							window.__xhrMon.pending++;
