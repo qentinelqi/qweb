@@ -9,12 +9,16 @@ on:
     paths-ignore:
       - '**.md'
       - 'docs/**'
+      - 'mkdocs.yml'
+      - 'duties.py'
       - '.github/workflows/*.yml'
   pull_request:
     branches: [ master, main ]
     paths-ignore:
       - '**.md'
       - 'docs/**'
+      - 'mkdocs.yml'
+      - 'duties.py'
       - '.github/workflows/*.yml'
 
 jobs:

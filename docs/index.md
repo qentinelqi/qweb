@@ -38,6 +38,19 @@ User Can Log In
     Verify Text     Dashboard
 ```
 
+!!! info "AI-friendly documentation"
+
+    QWeb documentation is also available in Markdown format for AI
+    assistants, coding agents and other tools.
+
+    - [llms.txt](llms.txt) – An index of the documentation pages.
+    - [llms-full.txt](llms-full.txt) – The complete documentation in a single file.
+    - [QWeb.md.txt](QWeb.md.txt) – Keyword documentation in Markdown.
+
+    Individual pages can be copied using the **Copy as Markdown**
+    button or accessed directly by replacing the `.html` extension
+    in the page URL with `.md`.
+
 ## Getting Started
 
 Ready to start automating?

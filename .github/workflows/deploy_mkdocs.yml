@@ -1,7 +1,7 @@
-# Deploy MkDocs documentation to GitHub Pages
-# This workflow builds the docs with mkdocs-material and publishes to gh-pages branch
+# Deploy Zensical documentation to GitHub Pages
+# This workflow builds the docs with Zensical and publishes to gh-pages branch
 
-name: Deploy MkDocs Docs
+name: Deploy Zensical Docs
 
 on:
   push:
@@ -24,11 +24,11 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install "mkdocs<2.0" mkdocs-material
+          pip install zensical==0.1.5
 
       - name: Build documentation
         run: |
-          mkdocs build
+          zensical build --clean
 
       - name: Deploy to GitHub Pages
         uses: peaceiris/actions-gh-pages@v4
