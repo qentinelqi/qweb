@@ -32,6 +32,43 @@ JS_STATUS_LITE = javascript.load_js("wait_status_lite.js")
 # Separate spinner probe (selectors configurable)
 JS_IS_SPINNER_BUSY = javascript.load_js("spinner_busy.js")
 
+# Record a real click for the next pre-wait.
+JS_MARK_CLICK = javascript.load_js("mark_click.js")
+
+
+def mark_click() -> None:
+    """Remember that a real click just happened.
+
+    The next keyword's pre-wait keeps polling until RenderWait has passed
+    since this mark, so a request that starts shortly after the click is
+    seen. A click that starts nothing costs that one quiet period.
+    """
+    try:
+        # The next pre-wait reads the top document when DefaultDocument is on.
+        on_top = True
+        try:
+            on_top = bool(config.get_config("DefaultDocument"))
+        except ValueError:
+            on_top = True
+        javascript.execute_javascript(JS_MARK_CLICK, on_top)
+    except (JavascriptException, WebDriverException) as e:
+        logger.debug(f"mark_click failed: {e}")
+
+
+def _watch_age_ms(st: dict) -> Optional[float]:
+    age = st.get("watchAgeMs")
+    if isinstance(age, (int, float)) and not isinstance(age, bool):
+        return float(age)
+    return None
+
+
+def _awaiting_click_request(st: dict, quiet_ms: int, followed: bool) -> bool:
+    """True while a marked click has not been followed by a request yet."""
+    if followed:
+        return False
+    age = _watch_age_ms(st)
+    return age is not None and 0 <= age < quiet_ms
+
 
 def setup_xhr_monitor() -> bool:
     try:
@@ -104,6 +141,9 @@ def wait_xhr(timeout: float = 15.0,
     dom_quiet_cap_ms = min(quiet_ms * DOM_CAP_MULTIPLIER, DOM_QUIET_MAX_MS)
     setup_xhr_monitor()
     start = time.time()
+    # A request already in flight after a marked click counts as that click's
+    # request. Later background requests are not pulled in once this is set.
+    click_followed = False
 
     while time.time() - start < timeout:
         st = get_light_status(quiet_ms=quiet_ms)   # ready/networkIdle/domQuiet (no spinner)
@@ -119,9 +159,19 @@ def wait_xhr(timeout: float = 15.0,
             continue
 
         if not skip_network and not st.get("networkIdle"):
+            if _awaiting_click_request(st, quiet_ms, False):
+                click_followed = True
             logger.debug(
                 f"wait_xhr: waiting for network idle "
                 f"(pending={st.get('pending')} jqActive={st.get('jqActive')})"
+            )
+            time.sleep(poll_interval)
+            continue
+
+        if not skip_network and _awaiting_click_request(st, quiet_ms, click_followed):
+            logger.debug(
+                f"wait_xhr: click watch, no request yet "
+                f"(age={_watch_age_ms(st)}ms, window={quiet_ms}ms)"
             )
             time.sleep(poll_interval)
             continue

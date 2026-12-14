@@ -45,7 +45,7 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.remote.webelement import WebElement
 from selenium.webdriver.support.select import Select
 
-from QWeb.internal import browser, checkbox, decorators, javascript, util
+from QWeb.internal import browser, checkbox, decorators, javascript, util, xhr
 from QWeb.internal import text as internal_text
 from QWeb.internal.config_defaults import CONFIG
 from QWeb.internal.exceptions import (
@@ -203,6 +203,7 @@ def execute_click_and_verify_condition(
             logger.info(f"Got {e} when tried to click.")
             if "text" not in kwargs:
                 raise e
+        xhr.mark_click()
         if "text" in kwargs:
             logger.debug("button clicked. Verifying expected condition..")
             try:
