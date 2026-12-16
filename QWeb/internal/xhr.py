@@ -16,9 +16,13 @@
 # ---------------------------
 import time
 from robot.api import logger
-from selenium.common.exceptions import JavascriptException, WebDriverException
+from selenium.common.exceptions import (
+    JavascriptException,
+    NoAlertPresentException,
+    WebDriverException,
+)
 from typing import Optional
-from QWeb.internal import javascript, util
+from QWeb.internal import browser, javascript, util
 from QWeb.internal.exceptions import QWebDriverError
 from QWeb.keywords import config
 
@@ -36,6 +40,23 @@ JS_IS_SPINNER_BUSY = javascript.load_js("spinner_busy.js")
 JS_MARK_CLICK = javascript.load_js("mark_click.js")
 
 
+def _alert_open() -> bool:
+    """Is a native alert, confirm or prompt showing?
+
+    Asked before the mark is written: the driver's default handling of an open
+    dialog dismisses it when a script runs, so a click that opened an alert
+    would lose it before the alert keyword looks. Reading the text of the
+    alert does not touch it.
+    """
+    try:
+        browser.get_current_browser().switch_to.alert.text  # pylint: disable=expression-not-assigned
+        return True
+    except NoAlertPresentException:
+        return False
+    except WebDriverException:
+        return False
+
+
 def mark_click() -> None:
     """Remember that a real click just happened.
 
@@ -43,6 +64,8 @@ def mark_click() -> None:
     since this mark, so a request that starts shortly after the click is
     seen. A click that starts nothing costs that one quiet period.
     """
+    if _alert_open():
+        return
     try:
         # The next pre-wait reads the top document when DefaultDocument is on.
         on_top = True
