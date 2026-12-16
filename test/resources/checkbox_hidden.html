@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Hidden native checkboxes</title>
+    <style>
+        body { font-family: sans-serif; }
+        .row { display: flex; gap: 16px; align-items: center; padding: 4px 0; }
+        .box { width: 18px; height: 18px; border: 1px solid #555; cursor: pointer; }
+        .box input { display: none; }
+        .paint { width: 100%; height: 100%; pointer-events: none; }
+        .box input:checked + .paint { background: #1589ee; }
+        .code { width: 120px; font-family: monospace; }
+        #news { display: none; }
+        label[for="news"] { cursor: pointer; }
+        label[for="news"] .paint { display: inline-block; width: 14px; height: 14px; border: 1px solid #555; }
+        #news:checked + label .paint { background: #1589ee; }
+        #gone { display: none; }
+    </style>
+    <script>
+    // A styled checkbox: a native <input type="checkbox"> with display:none under a box that the
+    // page draws. The box has no text, no role and no aria. The page listens for a click on the
+    // BOX and toggles the input itself. The text beside the box is all a test can name.
+    // The status lines never repeat a row's text, so a row's text matches one element only.
+    function say(what) { document.getElementById("log").textContent = "Last toggled: " + what; }
+    function wire(box, name) {
+        const input = box.querySelector("input");
+        box.addEventListener("click", () => {
+            input.checked = !input.checked;
+            say(name + "=" + (input.checked ? "on" : "off"));
+        });
+    }
+    const ROW = `
+        <style>
+            .row { display: flex; gap: 16px; align-items: center; padding: 4px 0; }
+            .box { width: 18px; height: 18px; border: 1px solid #555; cursor: pointer; }
+            .box input { display: none; }
+            .paint { width: 100%; height: 100%; pointer-events: none; }
+            .box input:checked + .paint { background: #1589ee; }
+            .code { width: 120px; font-family: monospace; }
+        </style>
+        <div class="row">
+            <div class="box"><input type="checkbox"><div class="paint"></div></div>
+            <div class="code"></div>
+            <div class="name"></div>
+        </div>`;
+    customElements.define("x-row", class extends HTMLElement {
+        connectedCallback() {
+            const root = this.attachShadow({ mode: "open" });
+            root.innerHTML = ROW;
+            root.querySelector(".code").textContent = this.dataset.code;
+            root.querySelector(".name").textContent = this.dataset.name;
+            wire(root.querySelector(".box"), this.id);
+        }
+    });
+    document.addEventListener("DOMContentLoaded", () => {
+        document.querySelectorAll("#light .box, #gone .box").forEach(
+            box => wire(box, box.parentElement.id));
+        document.getElementById("news").addEventListener(
+            "change", e => say("news=" + (e.target.checked ? "on" : "off")));
+    });
+    </script>
+</head>
+<body>
+    <h1>Hidden native checkboxes</h1>
+
+    <h2>Rows in the page</h2>
+    <div id="light">
+        <div class="row" id="row1">
+            <div class="box"><input type="checkbox"><div class="paint"></div></div>
+            <div class="code">ALPHA-100</div><div class="name">First item</div>
+        </div>
+        <div class="row" id="row2">
+            <div class="box"><input type="checkbox"><div class="paint"></div></div>
+            <div class="code">BRAVO-200</div><div class="name">Second item</div>
+        </div>
+    </div>
+
+    <h2>Rows in shadow roots</h2>
+    <x-row id="row3" data-code="CHARLIE-300" data-name="Third item"></x-row>
+    <x-row id="row4" data-code="DELTA-400" data-name="Fourth item"></x-row>
+
+    <h2>A hidden input with a visible label</h2>
+    <input type="checkbox" id="news"><label for="news"><span class="paint"></span> Send me news</label>
+
+    <h2>A plain checkbox</h2>
+    <input type="checkbox" id="plain" onchange="say('plain=' + (this.checked ? 'on' : 'off'))"><label for="plain">Remember me</label>
+
+    <div id="gone">
+        <div class="row" id="row9">
+            <div class="box"><input type="checkbox"><div class="paint"></div></div>
+            <div class="code">ZULU-900</div><div class="name">Not shown</div>
+        </div>
+    </div>
+
+    <div id="log">Last toggled: (none)</div>
+</body>
+</html>
