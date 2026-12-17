@@ -30,9 +30,12 @@ from QWeb.internal.exceptions import (
 )
 from QWeb.internal import javascript
 
+Controller: Any = None  # stays None when pynput can't be used
 try:
     if not os.getenv("QWEB_HEADLESS", None):
-        from pynput.keyboard import Controller
+        from pynput.keyboard import Controller as _PynputController
+
+        Controller = _PynputController
 except ImportError:
     logger.warn("Cannot import pynput.keyboard, no display detected")
 
@@ -122,7 +125,7 @@ class InputHandler:
         # Sanity check even if the input_element is not required for the input
         if not input_element:
             raise QWebValueError("Input element is not available.")
-        if os.getenv("QWEB_HEADLESS", None):
+        if os.getenv("QWEB_HEADLESS", None) or Controller is None:
             raise QWebEnvironmentError("Running in headless environment. Pynput is unavailable.")
         keyboard = Controller()
         keyboard.type(input_text)

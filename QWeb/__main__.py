@@ -19,6 +19,9 @@ import sys
 from ._version import get_versions  # pylint: disable-msg=E0611
 from robot import libdoc  # type: ignore
 
+__version__ = get_versions()["version"]
+del get_versions
+
 
 def cli() -> None:
     parser = argparse.ArgumentParser(
@@ -54,6 +57,4 @@ def cli() -> None:
 
 
 if __name__ == "__main__":
-    __version__ = get_versions()["version"]
-    del get_versions
     cli()

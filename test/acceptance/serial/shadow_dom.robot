@@ -234,6 +234,21 @@ CSS text filters in Shadow DOM
     # "In both DOM" is a span in the light DOM and a div in the shadow DOM
     ${count}=                   GetElementCount             css\=*:text-is("In both DOM")
     Should Be Equal As Integers    ${count}                 2
+    # light DOM span comes before the shadow div, whichever alternative is written first
+    ${elem}=                    GetWebElement               css\=div:text-is("In both DOM"), span:text-is("In both DOM")    index=1
+    Should Contain              ${elem.get_attribute("outerHTML")}    <span
+    ${elem}=                    GetWebElement               css\=div:text-is("In both DOM"), span:text-is("In both DOM")    index=2
+    Should Contain              ${elem.get_attribute("outerHTML")}    <div
+
+CSS text filter on a parent inside Shadow DOM
+    [Setup]                     Run Keywords                SetConfig    ShadowDOM    True
+    ...                         AND                         GoTo         ${BASE_URI}/shadow_dom.html
+    ClickElement                css\=#shadowClickTarget:has-text("Click me") > button
+    VerifyText                  This should be hidden
+    ClickElement                css\=button:has-text("Missing"), button:has-text("Click me")
+    VerifyNoText                This should be hidden       timeout=1s
+    # :host() can be in front of the filtered element
+    VerifyElement               css\=:host(*) #shadowClickTarget:has-text("Click me") > button
 
 CSS selectors don't cross shadow boundaries
     [Documentation]             Documents the limit: each tree is queried on its own

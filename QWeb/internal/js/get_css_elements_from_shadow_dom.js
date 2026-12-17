@@ -22,6 +22,3 @@ function getCssElementsFromShadowDom(root, selector) {
     }
     return results;
 }
-
-// Entrypoint for Selenium execute_script
-return getCssElementsFromShadowDom(arguments[0], arguments[1]);

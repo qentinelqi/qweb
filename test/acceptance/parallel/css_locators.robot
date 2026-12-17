@@ -95,6 +95,8 @@ Empty CSS Selector Fails At Once
     ...                         ClickElement                css\=                       timeout=10s
 
 CSS Element In Frame
+    # Firefox does not scroll an off-screen iframe into view on click. Hover does.
+    HoverElement                css\=#in-frame
     ClickElement                css\=#in-frame
     VerifyText                  Frame clicked
 
@@ -168,14 +170,111 @@ Text Filter With No Match Waits For Timeout
     ${elapsed}=                 Evaluate                    time.time() - ${start}      modules=time
     Should Be True              ${elapsed} >= 1.5
 
-Misplaced Text Filter Fails At Once
+Text Filter Inside A Pseudo-Class Fails At Once
     ${start}=                   Evaluate                    time.time()                 modules=time
-    Run Keyword And Expect Error    QWebInvalidSelectorError: *only allowed at the end*
-    ...                         ClickElement                css\=div.card:has-text("Hello") > span    timeout=10s
+    Run Keyword And Expect Error    QWebInvalidSelectorError: *inside another pseudo-class*
+    ...                         ClickElement                css\=div:not(:has-text("Hello"))    timeout=10s
     ${elapsed}=                 Evaluate                    time.time() - ${start}      modules=time
     Should Be True              ${elapsed} < 5
 
+Text Filter Selector List Uses Document Order
+    # span is earlier in the document than the buttons, so it is index 1
+    # even though the button alternative is written first
+    ${elem}=                    GetWebElement               css\=button.pick:has-text("Save"), span.pill:text-is("Status")    index=1
+    Should Be Equal             ${elem.get_attribute("id")}    early-status
+    ${elem}=                    GetWebElement               css\=button.pick:has-text("Save"), span.pill:text-is("Status")    index=2
+    Should Be Equal             ${elem.get_attribute("id")}    enabled-save
+    # save-status matches both alternatives and is counted once
+    ${count}=                   GetElementCount             css\=button.pick:has-text("Save"), button.pick:has-text("Status")
+    Should Be Equal As Integers    ${count}                 3
+    # one alternative has no text filter
+    ${count}=                   GetElementCount             css\=button.primary, span.pill:text-is("Status")
+    Should Be Equal As Integers    ${count}                 2
+
+Text Filters On The Element Being Returned
+    ${count}=                   GetElementCount             css\=button.pick:text-is("Save")
+    Should Be Equal As Integers    ${count}                 2
+    ${count}=                   GetElementCount             css\=button.pick:text-is("Save"):enabled
+    Should Be Equal As Integers    ${count}                 1
+    ClickElement                css\=button.pick:has-text("Save"):enabled:text-is("Save")
+    VerifyText                  Clicked: enabled save
+    ${id}=                      GetAttribute                css\=div.card:has-text("Hello"):text-is("Hello world")    id
+    Should Be Equal             ${id}                       card-hello-world
+
+Text Filter On A Parent Or Sibling
+    ClickElement                css\=div.labeled:has-text("Salutation") > button
+    VerifyText                  Clicked: Salutation
+    ClickElement                css\=div.labeled:has-text("Status") button
+    VerifyText                  Clicked: Status
+    # the outer div contains Hello too; only the inner div's button is kept
+    ${count}=                   GetElementCount             css\=div.labeled:has-text("Hello") > button
+    Should Be Equal As Integers    ${count}                 1
+    ClickElement                css\=div.labeled:has-text("Hello") > button:text-is("Inner")
+    VerifyText                  Clicked: inner hello
+    TypeText                    css\=label.field-label:text-is("Nickname") + input    Adjacent
+    VerifyInputValue            css\=#nick-input            Adjacent
+    ${count}=                   GetElementCount             css\=label.field-label:text-is("Nickname") ~ input
+    Should Be Equal As Integers    ${count}                 2
+    ${elem}=                    GetWebElement               css\=div.labeled:has-text("Salutation") > button, label.field-label:has-text("Nickname") + input    index=1
+    Should Be Equal             ${elem.get_attribute("id")}    salutation-pick
+    ${elem}=                    GetWebElement               css\=div.labeled:has-text("Salutation") > button, label.field-label:has-text("Nickname") + input    index=2
+    Should Be Equal             ${elem.get_attribute("id")}    nick-input
+
+Text Filter Before A Combinator After A Body Selector
+    # ClickElement searches under body, but body itself can still be part of the selector
+    ClickElement                css\=body.home div.labeled:has-text("Salutation") > button
+    VerifyText                  Clicked: Salutation
+    ${count}=                   GetElementCount             css\=body.home div.labeled:has-text("Salutation") > button
+    Should Be Equal As Integers    ${count}                 1
+    ClickElement                css\=body:has-text("Salutation") #status-pick
+    VerifyText                  Clicked: Status
+
+Text Filter Continues From The Innermost Match That Has A Result
+    # the title div has the text too, but no button
+    ${id}=                      GetAttribute                css\=div:has-text("Wrapped offer") > button    id
+    Should Be Equal             ${id}                       wrapped-pick
+    # the nested section has the text and a button, but it is hidden
+    ${id}=                      GetAttribute                css\=section.promo:has-text("Promo") > button    id
+    Should Be Equal             ${id}                       promo-pick
+
+Text Filter Keeps Index Order
+    # document order, also when a match of the first label comes after the second label
+    FOR    ${index}    IN RANGE    1    4
+        ${elem}=                GetWebElement               css\=label.order:has-text("Order") ~ input.order    index=${index}
+        Should Be Equal         ${elem.get_attribute("id")}    order-${index}
+    END
+    # elements in the viewport come first, with and without a selector list
+    FOR    ${locator}    IN    css\=button.far    css\=button.far:has-text("Far")    css\=button.far:has-text("Far"), i:has-text("Nope")
+        ${elem}=                GetWebElement               ${locator}                  index=1
+        Should Be Equal         ${elem.get_attribute("id")}    far-near
+    END
+
+Text Filter With Escapes
+    ${count}=                   GetElementCount             css\=p.quote:has-text("Say \\"hi\\""), p.lower
+    Should Be Equal As Integers    ${count}                 2
+    ${id}=                      GetAttribute                css\=#\\31 23:has-text("Digit") > button    id
+    Should Be Equal             ${id}                       digit-pick
+    ${id}=                      GetAttribute                css\=#\\31 23 button:text-is("Pick")    id
+    Should Be Equal             ${id}                       digit-pick
+
+Missing Space After Text Filter Fails At Once
+    ${start}=                   Evaluate                    time.time()                 modules=time
+    Run Keyword And Expect Error    QWebInvalidSelectorError: *needs a space or a combinator*
+    ...                         ClickElement                css\=div:has-text("Hello")button    timeout=10s
+    ${elapsed}=                 Evaluate                    time.time() - ${start}      modules=time
+    Should Be True              ${elapsed} < 5
+
+Text Filter Before A Combinator When querySelectorAll Is Patched
+    [Documentation]             Lightning synthetic shadow replaces querySelectorAll and contains
+    ExecuteJavascript           Document.prototype.querySelectorAll = Element.prototype.querySelectorAll = function () { return []; }; Node.prototype.contains = function () { return false; };
+    ClickElement                css\=body.home div.labeled:has-text("Hello") > button
+    VerifyText                  Clicked: inner hello
+    ${count}=                   GetElementCount             css\=div.labeled:has-text("Hello") > button, label.field-label:has-text("Nickname") ~ input
+    Should Be Equal As Integers    ${count}                 3
+
 Text Filter In Frame
+    # Firefox does not scroll an off-screen iframe into view on click. Hover does.
+    HoverElement                css\=button:has-text("In frame")
     ClickElement                css\=button:has-text("In frame")
     VerifyText                  Frame clicked
 

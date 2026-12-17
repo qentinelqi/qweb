@@ -8,7 +8,7 @@
     .hidden-el { display: none; }
   </style>
 </head>
-<body>
+<body class="home">
   <h1>CSS locators</h1>
   <p id="result">Nothing clicked</p>
 
@@ -52,6 +52,56 @@
   <p class="quote" id="quote-double">Say "hi"</p>
   <p class="quote" id="quote-single">It's</p>
   <p class="lower" id="lower">hello lower</p>
+
+  <div id="text-relations">
+    <span id="early-status" class="pill">Status</span>
+    <button class="pick" id="enabled-save" onclick="setResult('Clicked: enabled save')">Save</button>
+    <button class="pick" id="disabled-save" disabled>Save</button>
+    <button class="pick" id="save-status" onclick="setResult('Clicked: save status')">Save Status</button>
+
+    <div class="labeled" id="salutation-field">
+      Salutation
+      <button id="salutation-pick" onclick="setResult('Clicked: Salutation')">Pick</button>
+    </div>
+    <div class="labeled" id="status-field">
+      Status
+      <button id="status-pick" onclick="setResult('Clicked: Status')">Pick</button>
+    </div>
+
+    <label class="field-label" id="nick-label">Nickname</label>
+    <input id="nick-input" class="beside">
+    <input id="nick-extra" class="beside">
+
+    <div class="labeled" id="outer-hello">
+      Hello
+      <button id="outer-hello-pick" onclick="setResult('Clicked: outer hello')">Outer</button>
+      <div class="labeled" id="inner-hello">
+        Hello
+        <button id="inner-hello-pick" onclick="setResult('Clicked: inner hello')">Inner</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="filter-steps">
+    <div class="offer" id="offer-wrapped">
+      <div class="offer-title">Wrapped offer</div>
+      <button id="wrapped-pick">Pick</button>
+    </div>
+    <section class="promo" id="promo-visible">
+      Promo
+      <button id="promo-pick">Pick</button>
+      <section class="promo" style="display: none">Promo <button id="promo-hidden">Pick</button></section>
+    </section>
+    <div id="123">Digit <button id="digit-pick">Pick</button></div>
+    <div id="ordered">
+      <label class="order">Order</label>
+      <input class="order" id="order-1">
+      <div><label class="order">Order</label><input class="order" id="order-2"></div>
+      <input class="order" id="order-3">
+    </div>
+    <button class="far" id="far-away" style="position: absolute; top: 5000px">Far</button>
+    <button class="far" id="far-near" style="position: fixed; top: 0; right: 0">Far</button>
+  </div>
 
   <iframe src="./css_locators_frame.html" title="css frame"></iframe>
 

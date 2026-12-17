@@ -62,14 +62,48 @@ An XPath locator is the same test from a script. If `xpath\=` finds the element,
 
 The selector has to match inside one tree: the light DOM, or a single open shadow root. It can reach nested shadow roots, but it cannot start outside a root and continue inside it. Shadow-piercing syntax such as `>>` and `>>>` is not supported, and neither are closed shadow roots, `::part()` or `::slotted()`.
 
-Text filters work the same way as elsewhere. See [Locator Strategies](locators.md) for the selector syntax.
+Text filters work the same way as elsewhere. A filter on a parent searches from that parent inside the same tree: `css\=#panel:has-text("Save") > button` finds the button when both are in one shadow root, and `:host()` can be in front of it: `css\=:host(settings-panel) #panel:has-text("Save") > button`. It does not step from a shadow host into its shadow root. When the text is on the inner element, keep the filter there, as in `:host(settings-panel) .actions button:text-is("Save")`. See [Locator Strategies](locators.md) for the selector syntax.
 
 ```robotframework
 SetConfig       ShadowDOM    True
 # .actions and the button are in the same shadow root
 ClickElement    css\=.actions button:text-is("Save")
 # settings-panel is the shadow host; .actions is inside its shadow root
-ClickElement    css\=settings-panel .actions button
+ClickElement    css\=:host(settings-panel) .actions button
 ```
 
 Matches in the main document come first, then matches in shadow roots in document order. `index` counts in that order.
+
+#### When the text and the button are in different shadow roots
+
+A button is often a component of its own, with the real `<button>` inside its own shadow root. The text next to it is then in a different tree:
+
+```html
+<home-page>
+  #shadow-root (open)
+    <main>
+      <div class="toolbar">
+        <button>Search</button>
+      </div>
+      <div class="card">
+        <h2>Build from your IDE</h2>
+        <app-button>               <!-- click this -->
+          #shadow-root (open)
+            <button>Open</button>  <!-- the selector can't continue into here -->
+        </app-button>
+      </div>
+    </main>
+</home-page>
+```
+
+Select the button's component instead of the `<button>` inside it. The component is in the same shadow root as the text, and a click on it normally lands on the button it contains:
+
+```robotframework
+SetConfig       ShadowDOM    True
+ClickElement    css\=.card:has-text("Build from your IDE") app-button
+```
+
+!!! warning "A broad selector can click the wrong element"
+    Don't use `css\=*:has-text("Build from your IDE") button` here. The card has no `button` in its own tree, so the search continues outward to the next element that contains the text and does have one. In this example that is `<main>`, and the keyword clicks `Search` without any error.
+
+    Put the filter on a specific element such as `.card`, not on `*` or `div`. If the button can't be reached from there, the keyword fails instead of clicking something else.

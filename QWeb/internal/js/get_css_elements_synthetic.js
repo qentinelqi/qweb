@@ -188,3 +188,95 @@ function qwebCssAllPatched(root, selector, pierce) {
     }
     return out;
 }
+
+// Relative step of a text filter that sits before a combinator.
+// Child and descendant stay inside the element, so querySelectorAll can do them.
+// + and ~ match siblings, which querySelectorAll on the element cannot return,
+// so those are read from the physical tree. A patched page uses the native
+// function Lightning saved when querySelectorAll is no longer the browser's.
+function qwebSelectorFor(combinator, css) {
+    if (combinator === " ") {
+        return css;
+    }
+    if (combinator === ">") {
+        return ":scope > " + css;
+    }
+    if (combinator === "+") {
+        return ":scope + " + css;
+    }
+    return ":scope ~ " + css;
+}
+
+function qwebQsaNative(node) {
+    try {
+        return Function.prototype.toString.call(node.querySelectorAll).indexOf("[native code]") !== -1;
+    } catch (e) {
+        return false;
+    }
+}
+
+function qwebNextElement(node) {
+    var doc = node.ownerDocument || document;
+    var scope = node.getRootNode ? node.getRootNode() : doc;
+    try {
+        var walker = doc.createTreeWalker(scope, NodeFilter.SHOW_ELEMENT);
+        walker.currentNode = node;
+        return walker.nextSibling();
+    } catch (e) {
+        return node.nextElementSibling || null;
+    }
+}
+
+function qwebManualRelative(root, combinator, css) {
+    document.createElement("div").matches(css);
+    if (combinator === " ") {
+        return qwebMatchesAll(root, css, false);
+    }
+    var out = [];
+    if (combinator === ">") {
+        var kids = qwebElementChildren(root);
+        for (var i = 0; i < kids.length; i++) {
+            if (kids[i].matches(css)) {
+                out.push(kids[i]);
+            }
+        }
+        return out;
+    }
+    var sibling = qwebNextElement(root);
+    if (combinator === "+") {
+        if (sibling && sibling.matches(css)) {
+            out.push(sibling);
+        }
+        return out;
+    }
+    while (sibling) {
+        if (sibling.matches(css)) {
+            out.push(sibling);
+        }
+        sibling = qwebNextElement(sibling);
+    }
+    return out;
+}
+
+function qwebRelativeCss(root, combinator, css) {
+    // querySelectorAll only returns descendants of the element it is called on.
+    // A sibling match is outside that subtree, so + and ~ are walked instead.
+    if (combinator === "+" || combinator === "~") {
+        return qwebManualRelative(root, combinator, css);
+    }
+    var selector = qwebSelectorFor(combinator, css);
+    if (qwebQsaNative(root)) {
+        return Array.prototype.slice.call(root.querySelectorAll(selector));
+    }
+    var nativeAll = window.$nativeQuerySelectorAll$;
+    if (typeof nativeAll === "function") {
+        try {
+            return Array.prototype.slice.call(nativeAll.call(root, selector));
+        } catch (e) {
+            if (e && e.name === "SyntaxError") {
+                throw e;
+            }
+        }
+    }
+    return qwebManualRelative(root, combinator, css);
+}

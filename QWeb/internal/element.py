@@ -38,7 +38,7 @@ from QWeb.internal.exceptions import (
     QWebSearchingMode,
     QWebInvalidSelectorError,
 )
-from QWeb.internal import browser, javascript, util
+from QWeb.internal import browser, css_selector, javascript, util
 from QWeb.internal.config_defaults import CONFIG
 from QWeb.internal.locator import Locator, parse_locator, is_css_locator
 
@@ -200,9 +200,12 @@ def check_css_syntax(locator: Locator) -> None:
     QWebInvalidSelectorError
         Selector is not valid CSS. Not retried by the timeout decorator.
     """
-    error = javascript.get_css_selector_error(locator.value)
-    if error:
-        raise QWebInvalidSelectorError(f"Invalid CSS selector in locator '{locator.raw}': {error}")
+    for selector in locator.selectors_for_validation():
+        error = javascript.get_css_selector_error(selector)
+        if error:
+            raise QWebInvalidSelectorError(
+                f"Invalid CSS selector in locator '{locator.raw}': {error}"
+            )
 
 
 def get_webelements(xpath: str, **kwargs: Any) -> list[WebElement]:
@@ -357,6 +360,10 @@ def get_css_elements(
     Applies the same visibility rules as XPath searches, then the optional
     :has-text() / :text-is() filter (innermost match wins).
     """
+    if locator.branches:
+        return css_selector.find_branches(
+            search_root, locator, get_visible_elements_from_elements, **kwargs
+        )
     pierce = bool(CONFIG["ShadowDOM"])
     if javascript.query_selector_all_is_patched():
         root = search_root if isinstance(search_root, WebElement) else None
@@ -467,6 +474,7 @@ def _calculate_closest_distance(element1: WebElement, element2: WebElement) -> f
     -------
     float
     """
+    angle = 0.0
     search_direction = CONFIG["SearchDirection"]
     corners_locations1 = _get_corners_locations(element1)
     corners_locations2 = _get_corners_locations(element2)
@@ -634,6 +642,7 @@ def _get_closest_ortho_element(
     elif list_len == 0:
         raise IndexError
 
+    closest_element = element_list[0]
     closest_distance = DEFAULT_DISTANCE
     for candidate_element in element_list:
         distance = _calculate_closest_ortho_distance(locator_element, candidate_element)

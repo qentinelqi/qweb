@@ -65,35 +65,42 @@ function qwebContains(ancestor, node) {
     return false;
 }
 
-function filterByText(elems, kind, text) {
-    function normalize(value) {
-        return (value || "").replace(/\s+/g, " ").trim();
+function qwebVisibleText(elem) {
+    return (elem.innerText || "").replace(/\s+/g, " ").trim();
+}
+
+function qwebTextMatches(elemText, kind, text) {
+    return kind === "text-is" ? elemText === text : elemText.indexOf(text) !== -1;
+}
+
+// Drops every element that contains another element of the list.
+function qwebInnermost(elems) {
+    var physical = qwebContainsIsPatched();
+    var listed = new Set(elems);
+    var containers = new Set();
+    var visited = new Set();
+    for (var i = 0; i < elems.length; i++) {
+        var node = elems[i];
+        while (node && !visited.has(node)) {
+            visited.add(node);
+            // parentNode of a real shadow root is null, so this stops there
+            node = physical ? qwebParent(node) : node.parentNode;
+            if (listed.has(node)) {
+                containers.add(node);
+            }
+        }
     }
+    return elems.filter(function (elem) {
+        return !containers.has(elem);
+    });
+}
+
+function filterByText(elems, kind, text) {
     var matches = [];
     for (var i = 0; i < elems.length; i++) {
-        var elemText = normalize(elems[i].innerText);
-        var ok = kind === "text-is" ? elemText === text : elemText.indexOf(text) !== -1;
-        if (ok) {
+        if (qwebTextMatches(qwebVisibleText(elems[i]), kind, text)) {
             matches.push(elems[i]);
         }
     }
-    var physical = qwebContainsIsPatched();
-    var innermost = [];
-    for (var j = 0; j < matches.length; j++) {
-        var containsOther = false;
-        for (var k = 0; k < matches.length; k++) {
-            var inside = physical ? qwebContains(matches[j], matches[k]) : matches[j].contains(matches[k]);
-            if (j !== k && inside) {
-                containsOther = true;
-                break;
-            }
-        }
-        if (!containsOther) {
-            innermost.push(matches[j]);
-        }
-    }
-    return innermost;
+    return qwebInnermost(matches);
 }
-
-// Entrypoint for Selenium execute_script
-return filterByText(arguments[0], arguments[1], arguments[2]);
