@@ -229,24 +229,30 @@ Put the tag or attribute into the selector instead, e.g.
 
 **Text filters**
 
-Plain CSS can't match text, so a ``css\=`` locator can end with one text filter:
-
-- ``:has-text("...")``: the element's visible text contains the given text.
-- ``:text-is("...")``: the element's whole visible text equals the given text.
+Plain CSS can't match text. ``:has-text("...")`` means the element's visible text contains
+the given text. ``:text-is("...")`` means the whole visible text equals it. A filter applies
+to the element it is written on. It can share that element with other CSS, it can be repeated,
+and each alternative in a selector list can have its own filter. To reach an element that has
+no text of its own, put the filter on the parent or sibling that does:
 
 .. code-block:: robotframework
 
     ClickElement      css\=div.card:has-text("Hello")
     VerifyElement     css\=button:text-is("Save")
     VerifyElement     css\=p:has-text('Say "hi"')
+    ClickElement      css\=button:has-text("Save"):enabled
+    ClickElement      css\=div:has-text("Hello") > button
+    ClickElement      css\=label:has-text("Status") + input
+    ClickElement      css\=label:has-text("Salutation"), .field:has-text("Status")
 
 - Matching is always case-sensitive. Whitespace in the element's text is trimmed and
   collapsed before comparing. The ``PartialMatch`` and ``CaseInsensitive`` settings and the
   ``partial_match`` argument don't affect text filters. (Anchor texts still follow them.)
+- Filters on the same element must all match.
 - If one match contains another, for example a card inside a card, only the innermost one
-  is kept. ``index`` is applied after that.
-- The filter must be the last part of the selector. Only one filter is allowed per locator,
-  and it can't be combined with a selector list (``css\=a, b:has-text("x")``).
+  is kept, and the rest of the selector continues from that element. ``index`` is applied
+  after that. A selector list returns the union in document order, once per element.
+- A filter can't be placed inside ``:has()``, ``:not()``, ``:is()`` or ``:where()``.
 - The text can be in double or single quotes. Inside the quotes a backslash escapes the
   next character; in Robot Framework source write it as ``\\``, e.g.
   ``:has-text("Say \\"hi\\"")``. Write two or more consecutive spaces as ``${SPACE}``.
@@ -784,6 +790,9 @@ Examples
     ClickElement          css\=button.primary
     ClickElement          css\=li.item    index=2
     ClickElement          css\=div.card:has-text("Hello")
+    ClickElement          css\=div:has-text("Hello") > button
+    ClickElement          css\=button:has-text("Save"):enabled
+    ClickElement          css\=label:has-text("Salutation"), .status:has-text("Status")
     # using WebElement instance
     ${elem}=              GetWebElement    Click Me    element_type=text
     ClickElement          ${elem}

@@ -116,7 +116,105 @@ def test_text_filters(locator, selector, kind, text):
     assert parsed.strategy == CSS
     assert parsed.value == selector
     assert parsed.text_filter == TextFilter(kind, text)
+    assert parsed.branches == ()
     assert parsed.raw == locator
+
+
+def _branches(locator):
+    parsed = parse_locator(locator)
+    assert parsed.strategy == CSS
+    assert parsed.text_filter is None
+    return [
+        (
+            [
+                (compound.css, [(item.kind, item.text) for item in compound.filters])
+                for compound in branch.compounds
+            ],
+            list(branch.combinators),
+        )
+        for branch in parsed.branches
+    ]
+
+
+@pytest.mark.parametrize(
+    "locator, expected",
+    [
+        (
+            'css=lightning-combobox label:has-text("Salutation"),.inputLabel:has-text("Status")',
+            [
+                ([("lightning-combobox", []), ("label", [(HAS_TEXT, "Salutation")])], [" "]),
+                ([(".inputLabel", [(HAS_TEXT, "Status")])], []),
+            ],
+        ),
+        (
+            'css=div:has-text("Hi") > button',
+            [([("div", [(HAS_TEXT, "Hi")]), ("button", [])], [">"])],
+        ),
+        (
+            'css=div:has-text("Hi")>button',
+            [([("div", [(HAS_TEXT, "Hi")]), ("button", [])], [">"])],
+        ),
+        (
+            'css=div:has-text("Hi") button',
+            [([("div", [(HAS_TEXT, "Hi")]), ("button", [])], [" "])],
+        ),
+        (
+            'css=label:has-text("Status") + input',
+            [([("label", [(HAS_TEXT, "Status")]), ("input", [])], ["+"])],
+        ),
+        (
+            'css=div:has-text("Hi") ~ span',
+            [([("div", [(HAS_TEXT, "Hi")]), ("span", [])], ["~"])],
+        ),
+        (
+            'css=button:has-text("Save"):enabled',
+            [([("button:enabled", [(HAS_TEXT, "Save")])], [])],
+        ),
+        (
+            'css=div:has-text("A"):text-is("B")',
+            [([("div", [(HAS_TEXT, "A"), (TEXT_IS, "B")])], [])],
+        ),
+        (
+            'css=div:has-text("A") span:has-text("B")',
+            [
+                (
+                    [("div", [(HAS_TEXT, "A")]), ("span", [(HAS_TEXT, "B")])],
+                    [" "],
+                )
+            ],
+        ),
+        (
+            'css=div:has-text("Hi"):hover > button:text-is("Go")',
+            [
+                (
+                    [("div:hover", [(HAS_TEXT, "Hi")]), ("button", [(TEXT_IS, "Go")])],
+                    [">"],
+                )
+            ],
+        ),
+        (
+            'css=:has-text("Hi") > button',
+            [([("*", [(HAS_TEXT, "Hi")]), ("button", [])], [">"])],
+        ),
+        (
+            'css=div[data-x="a,b"]:has-text("Hi"), span',
+            [
+                ([('div[data-x="a,b"]', [(HAS_TEXT, "Hi")])], []),
+                ([("span", [])], []),
+            ],
+        ),
+        (
+            'css=p:has-text("a, b"), span',
+            [([("p", [(HAS_TEXT, "a, b")])], []), ([("span", [])], [])],
+        ),
+        (
+            "css=div, span:has-text('Hi')",
+            [([("div", [])], []), ([("span", [(HAS_TEXT, "Hi")])], [])],
+        ),
+    ],
+)
+def test_text_filters_in_lists_and_before_combinators(locator, expected):
+    assert _branches(locator) == expected
 
 
 @pytest.mark.parametrize(
@@ -125,12 +223,13 @@ def test_text_filters(locator, selector, kind, text):
         ("css=", "selector is empty"),
         ("css=   ", "selector is empty"),
         ('css=:has-text("Hi")', "needs a selector before it"),
-        ('css=div:has-text("Hi") > button', "only allowed at the end"),
-        ('css=div:has-text("Hi"):hover', "only allowed at the end"),
-        ('css=div:not(:has-text("Hi"))', "only allowed at the end"),
-        ('css=div:has-text("a"):text-is("b")', "only one"),
-        ('css=div:has-text("a") span:has-text("b")', "only one"),
-        ('css=div, span:has-text("Hi")', "selector list"),
+        ('css=div:not(:has-text("Hi"))', "inside another pseudo-class"),
+        ('css=div:has(span:has-text("Hi"))', "inside another pseudo-class"),
+        ('css=div:is(:has-text("Hi"))', "inside another pseudo-class"),
+        ('css=div:where(:has-text("Hi"))', "inside another pseudo-class"),
+        ('css=div:has-text("Hi"),', "empty selector"),
+        ('css=,span:has-text("Hi")', "empty selector"),
+        ('css=div:has-text("Hi") >', "missing an element"),
         ("css=div:has-text(Hi)", "must be in quotes"),
         ('css=div:has-text("Hi)', "no closing quote"),
         ('css=div:has-text("Hi"', "missing the closing parenthesis"),

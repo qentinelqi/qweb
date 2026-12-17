@@ -62,7 +62,7 @@ An XPath locator is the same test from a script. If `xpath\=` finds the element,
 
 The selector has to match inside one tree: the light DOM, or a single open shadow root. It can reach nested shadow roots, but it cannot start outside a root and continue inside it. Shadow-piercing syntax such as `>>` and `>>>` is not supported, and neither are closed shadow roots, `::part()` or `::slotted()`.
 
-Text filters work the same way as elsewhere. See [Locator Strategies](locators.md) for the selector syntax.
+Text filters work the same way as elsewhere. A filter on a parent searches from that parent inside the same tree: `css\=#panel:has-text("Save") > button` finds the button when both are in one shadow root. It does not step from a shadow host into its shadow root. When the text is on the inner element, keep the filter there, as in `:host(settings-panel) .actions button:text-is("Save")`. See [Locator Strategies](locators.md) for the selector syntax.
 
 ```robotframework
 SetConfig       ShadowDOM    True

@@ -65,6 +65,9 @@ def click_element(
         ClickElement          css\=button.primary
         ClickElement          css\=li.item    index=2
         ClickElement          css\=div.card:has-text("Hello")
+        ClickElement          css\=div:has-text("Hello") > button
+        ClickElement          css\=button:has-text("Save"):enabled
+        ClickElement          css\=label:has-text("Salutation"), .status:has-text("Status")
         # using WebElement instance
         ${elem}=              GetWebElement    Click Me    element_type=text
         ClickElement          ${elem}

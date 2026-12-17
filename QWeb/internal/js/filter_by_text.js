@@ -65,7 +65,7 @@ function qwebContains(ancestor, node) {
     return false;
 }
 
-function filterByText(elems, kind, text) {
+function filterByText(elems, kind, text, keepInnermost) {
     function normalize(value) {
         return (value || "").replace(/\s+/g, " ").trim();
     }
@@ -76,6 +76,10 @@ function filterByText(elems, kind, text) {
         if (ok) {
             matches.push(elems[i]);
         }
+    }
+    // Several filters on one element are applied together, then innermost runs once.
+    if (keepInnermost === false) {
+        return matches;
     }
     var physical = qwebContainsIsPatched();
     var innermost = [];
@@ -96,4 +100,4 @@ function filterByText(elems, kind, text) {
 }
 
 // Entrypoint for Selenium execute_script
-return filterByText(arguments[0], arguments[1], arguments[2]);
+return filterByText(arguments[0], arguments[1], arguments[2], arguments[3]);
