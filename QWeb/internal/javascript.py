@@ -47,6 +47,7 @@ _GET_ALL_INPUT_ELEMENTS_FROM_SHADOW_DOM_JS = load_js('get_all_input_elements_fro
 _GET_ALL_DROPDOWN_ELEMENTS_FROM_SHADOW_DOM_JS = load_js('get_all_dropdown_elements_shadow_dom.js')
 _GET_ITEM_ELEMENTS_FROM_SHADOW_DOM_JS = load_js('get_item_elements_from_shadow_dom.js')
 _FILTER_BY_TEXT_JS = load_js('filter_by_text.js')
+_MERGE_CSS_MATCHES_JS = load_js('merge_css_matches.js')
 _GET_CSS_ELEMENTS_FROM_SHADOW_DOM_JS = load_js('get_css_elements_from_shadow_dom.js')
 _GET_CSS_ELEMENTS_SYNTHETIC_JS = load_js('get_css_elements_synthetic.js')
 
@@ -145,14 +146,33 @@ def get_css_elements_synthetic(
     return execute_javascript(js, root, selector, pierce)
 
 
+def get_css_elements_relative(root: WebElement, combinator: str, css: str) -> list[WebElement]:
+    """Elements matched from root across one combinator.
+
+    ``combinator`` is ``" "`` (descendant), ``">"``, ``"+"`` or ``"~"``. ``css`` is one
+    compound, without text filters. Stays in the element's own tree.
+    """
+    js = (
+        _GET_CSS_ELEMENTS_SYNTHETIC_JS
+        + "\nreturn qwebRelativeCss(arguments[0], arguments[1], arguments[2]);"
+    )
+    return execute_javascript(js, root, combinator, css)
+
+
 def filter_elements_by_text(
-    web_elements: list[WebElement], kind: str, text: str
+    web_elements: list[WebElement], kind: str, text: str, innermost: bool = True
 ) -> list[WebElement]:
-    """Keep elements whose normalized innerText matches text, innermost match wins.
+    """Keep elements whose normalized innerText matches text.
 
     kind is "has-text" (substring) or "text-is" (exact). Matching is case-sensitive.
+    When innermost is true, an element that contains another match is dropped.
     """
-    return execute_javascript(_FILTER_BY_TEXT_JS, web_elements, kind, text)
+    return execute_javascript(_FILTER_BY_TEXT_JS, web_elements, kind, text, innermost)
+
+
+def merge_css_matches(web_elements: list[WebElement]) -> list[WebElement]:
+    """Drop duplicates and order elements the way one CSS selector list would."""
+    return execute_javascript(_MERGE_CSS_MATCHES_JS, web_elements)
 
 
 def get_css_selector_error(selector: str) -> Optional[str]:

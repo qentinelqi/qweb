@@ -21,7 +21,9 @@ Supported forms:
 * ``//div``, ``(//div)[2]`` and ``xpath=//div``: XPath (default, unchanged behavior).
 * ``css=div.card``: CSS selector.
 * ``css=div.card:has-text("Hello")`` / ``css=div.card:text-is("Hello")``: CSS selector
-  with a text filter at the end of the selector.
+  with a text filter. The filter can sit on any element, be repeated, and each
+  alternative of a selector list can have its own. It can't be nested inside
+  ``:has()``, ``:not()``, ``:is()`` or ``:where()``.
 """
 
 from __future__ import annotations
@@ -89,22 +91,54 @@ class TextFilter:
 
 
 @dataclass(frozen=True)
+class Compound:
+    """One element of a CSS selector, with any text filters of that element removed.
+
+    ``css`` is valid CSS for the browser. It is ``*`` when the compound was only a filter,
+    as in ``div > :has-text("Hi")``.
+    """
+
+    css: str
+    filters: tuple[TextFilter, ...]
+
+
+@dataclass(frozen=True)
+class SelectorBranch:
+    """One alternative of a selector list, split at combinators.
+
+    ``combinators[i]`` sits between ``compounds[i]`` and ``compounds[i + 1]``.
+    A space means the descendant combinator. ``>``, ``+`` and ``~`` are the others.
+    """
+
+    compounds: tuple[Compound, ...]
+    combinators: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class Locator:
     """Parsed locator.
 
-    ``strategy`` is ``"xpath"`` or ``"css"``. ``value`` is the XPath expression or
-    CSS selector without prefix and without text filter. ``raw`` is the original string,
-    used in error messages.
+    ``strategy`` is ``"xpath"`` or ``"css"``. ``value`` is the XPath expression or, for a
+    single trailing text filter, the CSS selector without that filter. ``raw`` is the
+    original string, used in error messages. ``branches`` is set when filters are not a
+    single trailing one: a selector list, several filters, or a filter before a combinator.
     """
 
     strategy: str
     value: str
     raw: str
     text_filter: Optional[TextFilter] = None
+    branches: tuple[SelectorBranch, ...] = ()
 
     @property
     def is_css(self) -> bool:
         return self.strategy == CSS
+
+    def selectors_for_validation(self) -> tuple[str, ...]:
+        """CSS strings the browser should syntax-check before the search starts."""
+        if not self.branches:
+            return (self.value,)
+        return tuple(compound.css for branch in self.branches for compound in branch.compounds)
 
 
 def is_css_locator(locator: object) -> bool:
@@ -199,25 +233,174 @@ def _parse_css(selector: str, raw: str) -> Locator:
     filters, has_top_level_comma = _scan_selector(selector)
     if not filters:
         return Locator(CSS, selector, raw)
-    if len(filters) > 1:
-        raise _invalid(raw, "only one :has-text() or :text-is() filter is allowed")
+    # One filter at the end, not in a list: keep the original single-query result.
+    if len(filters) == 1 and filters[0][2] == 0 and not has_top_level_comma:
+        start, kind, _depth = filters[0]
+        token = f":{kind}("
+        text, end = _read_filter_argument(selector, start + len(token), raw, token)
+        if not selector[end:].strip():
+            base = _filter_base(selector[:start], raw, token)
+            normalized = normalize_text(text)
+            if not normalized:
+                raise _invalid(raw, f"{token}) text is empty")
+            return Locator(CSS, base, raw, TextFilter(kind, normalized))
+    return _parse_extended_css(selector, raw)
 
-    start, kind, filter_depth = filters[0]
-    token = f":{kind}("
-    if filter_depth != 0:
-        raise _invalid(raw, f"{token}) is only allowed at the end of the selector")
-    if has_top_level_comma:
-        raise _invalid(raw, f"{token}) can't be combined with a selector list (,)")
 
-    text, end = _read_filter_argument(selector, start + len(token), raw, token)
-    if selector[end:].strip():
-        raise _invalid(raw, f"{token}) is only allowed at the end of the selector")
-    base = _filter_base(selector[:start], raw, token)
+def _split_selector_list(selector: str, raw: str) -> list[str]:
+    """Split on commas at depth 0, outside quotes."""
+    parts: list[str] = []
+    start = 0
+    depth = 0
+    quote: Optional[str] = None
+    i = 0
+    while i < len(selector):
+        char = selector[i]
+        if char == "\\" and not quote:
+            i += 2
+            continue
+        if quote:
+            if char == quote:
+                quote = None
+            i += 1
+            continue
+        if char in ("'", '"'):
+            quote = char
+        elif char in "([":
+            depth += 1
+        elif char in ")]":
+            depth -= 1
+        elif char == "," and depth == 0:
+            parts.append(selector[start:i].strip())
+            start = i + 1
+        i += 1
+    parts.append(selector[start:].strip())
+    if any(not part for part in parts):
+        raise _invalid(raw, "selector list has an empty selector")
+    return parts
 
-    normalized = normalize_text(text)
-    if not normalized:
-        raise _invalid(raw, f"{token}) text is empty")
-    return Locator(CSS, base, raw, TextFilter(kind, normalized))
+
+def _split_complex(selector: str) -> tuple[list[str], list[str]]:
+    """Split one alternative into compounds and the combinators between them."""
+    compounds: list[str] = []
+    combinators: list[str] = []
+    start = 0
+    depth = 0
+    quote: Optional[str] = None
+    i = 0
+    length = len(selector)
+    while i < length:
+        char = selector[i]
+        if char == "\\" and not quote:
+            i += 2
+            continue
+        if quote:
+            if char == quote:
+                quote = None
+            i += 1
+            continue
+        if char in ("'", '"'):
+            quote = char
+            i += 1
+            continue
+        if char in "([":
+            depth += 1
+            i += 1
+            continue
+        if char in ")]":
+            depth -= 1
+            i += 1
+            continue
+        if depth == 0 and char in _COMBINATORS:
+            compounds.append(selector[start:i].strip())
+            combinators.append(char)
+            i += 1
+            while i < length and selector[i].isspace():
+                i += 1
+            start = i
+            continue
+        if depth == 0 and char.isspace():
+            j = i + 1
+            while j < length and selector[j].isspace():
+                j += 1
+            left = selector[start:i].strip()
+            if left and j < length and selector[j] not in _COMBINATORS:
+                compounds.append(left)
+                combinators.append(" ")
+                start = j
+            i = j
+            continue
+        i += 1
+    compounds.append(selector[start:].strip())
+    return compounds, combinators
+
+
+def _compound_from_text(compound: str, raw: str) -> Compound:
+    """Remove depth-0 text filters from one compound. Reject filters nested in functions."""
+    if not compound:
+        raise _invalid(raw, "selector is missing an element")
+    filters: list[TextFilter] = []
+    kept: list[str] = []
+    depth = 0
+    quote: Optional[str] = None
+    i = 0
+    length = len(compound)
+    while i < length:
+        char = compound[i]
+        if char == "\\" and not quote:
+            kept.append(char)
+            if i + 1 < length:
+                kept.append(compound[i + 1])
+            i += 2
+            continue
+        if quote:
+            kept.append(char)
+            if char == quote:
+                quote = None
+            i += 1
+            continue
+        if char in ("'", '"'):
+            quote = char
+            kept.append(char)
+            i += 1
+            continue
+        kind = _filter_kind_at(compound, i)
+        if kind:
+            token = f":{kind}("
+            if depth != 0:
+                raise _invalid(
+                    raw,
+                    f"{token}) can't be used inside another pseudo-class "
+                    "such as :has(), :not(), :is() or :where()",
+                )
+            text, end = _read_filter_argument(compound, i + len(token), raw, token)
+            normalized = normalize_text(text)
+            if not normalized:
+                raise _invalid(raw, f"{token}) text is empty")
+            filters.append(TextFilter(kind, normalized))
+            i = end
+            continue
+        if char in "([":
+            depth += 1
+        elif char in ")]":
+            depth -= 1
+        kept.append(char)
+        i += 1
+    css = "".join(kept).strip()
+    return Compound(css or "*", tuple(filters))
+
+
+def _parse_branch(selector: str, raw: str) -> SelectorBranch:
+    texts, combinators = _split_complex(selector)
+    if len(combinators) != len(texts) - 1:
+        raise _invalid(raw, "selector is missing an element")
+    compounds = tuple(_compound_from_text(text, raw) for text in texts)
+    return SelectorBranch(compounds, tuple(combinators))
+
+
+def _parse_extended_css(selector: str, raw: str) -> Locator:
+    branches = tuple(_parse_branch(part, raw) for part in _split_selector_list(selector, raw))
+    return Locator(CSS, selector, raw, branches=branches)
 
 
 def _read_filter_argument(selector: str, pos: int, raw: str, token: str) -> tuple[str, int]:

@@ -168,12 +168,55 @@ Text Filter With No Match Waits For Timeout
     ${elapsed}=                 Evaluate                    time.time() - ${start}      modules=time
     Should Be True              ${elapsed} >= 1.5
 
-Misplaced Text Filter Fails At Once
+Text Filter Inside A Pseudo-Class Fails At Once
     ${start}=                   Evaluate                    time.time()                 modules=time
-    Run Keyword And Expect Error    QWebInvalidSelectorError: *only allowed at the end*
-    ...                         ClickElement                css\=div.card:has-text("Hello") > span    timeout=10s
+    Run Keyword And Expect Error    QWebInvalidSelectorError: *inside another pseudo-class*
+    ...                         ClickElement                css\=div:not(:has-text("Hello"))    timeout=10s
     ${elapsed}=                 Evaluate                    time.time() - ${start}      modules=time
     Should Be True              ${elapsed} < 5
+
+Text Filter Selector List Uses Document Order
+    # span is earlier in the document than the buttons, so it is index 1
+    # even though the button alternative is written first
+    ${elem}=                    GetWebElement               css\=button.pick:has-text("Save"), span.pill:text-is("Status")    index=1
+    Should Be Equal             ${elem.get_attribute("id")}    early-status
+    ${elem}=                    GetWebElement               css\=button.pick:has-text("Save"), span.pill:text-is("Status")    index=2
+    Should Be Equal             ${elem.get_attribute("id")}    enabled-save
+    # save-status matches both alternatives and is counted once
+    ${count}=                   GetElementCount             css\=button.pick:has-text("Save"), button.pick:has-text("Status")
+    Should Be Equal As Integers    ${count}                 3
+    # one alternative has no text filter
+    ${count}=                   GetElementCount             css\=button.primary, span.pill:text-is("Status")
+    Should Be Equal As Integers    ${count}                 2
+
+Text Filters On The Element Being Returned
+    ${count}=                   GetElementCount             css\=button.pick:text-is("Save")
+    Should Be Equal As Integers    ${count}                 2
+    ${count}=                   GetElementCount             css\=button.pick:text-is("Save"):enabled
+    Should Be Equal As Integers    ${count}                 1
+    ClickElement                css\=button.pick:has-text("Save"):enabled:text-is("Save")
+    VerifyText                  Clicked: enabled save
+    ${id}=                      GetAttribute                css\=div.card:has-text("Hello"):text-is("Hello world")    id
+    Should Be Equal             ${id}                       card-hello-world
+
+Text Filter On A Parent Or Sibling
+    ClickElement                css\=div.labeled:has-text("Salutation") > button
+    VerifyText                  Clicked: Salutation
+    ClickElement                css\=div.labeled:has-text("Status") button
+    VerifyText                  Clicked: Status
+    # the outer div contains Hello too; only the inner div's button is kept
+    ${count}=                   GetElementCount             css\=div.labeled:has-text("Hello") > button
+    Should Be Equal As Integers    ${count}                 1
+    ClickElement                css\=div.labeled:has-text("Hello") > button:text-is("Inner")
+    VerifyText                  Clicked: inner hello
+    TypeText                    css\=label.field-label:text-is("Nickname") + input    Adjacent
+    VerifyInputValue            css\=#nick-input            Adjacent
+    ${count}=                   GetElementCount             css\=label.field-label:text-is("Nickname") ~ input
+    Should Be Equal As Integers    ${count}                 2
+    ${elem}=                    GetWebElement               css\=div.labeled:has-text("Salutation") > button, label.field-label:has-text("Nickname") + input    index=1
+    Should Be Equal             ${elem.get_attribute("id")}    salutation-pick
+    ${elem}=                    GetWebElement               css\=div.labeled:has-text("Salutation") > button, label.field-label:has-text("Nickname") + input    index=2
+    Should Be Equal             ${elem.get_attribute("id")}    nick-input
 
 Text Filter In Frame
     ClickElement                css\=button:has-text("In frame")
