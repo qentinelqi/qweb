@@ -134,7 +134,8 @@ ClickElement    css\=button:has-text("Save"):enabled
 ClickElement    css\=div.card:has-text("Hello"):text-is("Hello world")
 ClickElement    css\=div:has-text("Hello") > button
 ClickElement    css\=label:has-text("Status") + input
-ClickElement    css\=lightning-combobox label:has-text("Salutation"), .inputLabel:has-text("Status")
+# matches either one, whichever is found
+ClickElement    css\=lightning-combobox label:has-text("Status"), .inputLabel:has-text("Status")
 ```
 
 `css\=div:has-text("Hello") > button` finds a `div` whose text contains Hello, then clicks that div's child `button`. The button itself does not need unique text or attributes. `label:has-text("Status") + input` is the input next to that label. A list is a union: an element that matches more than one alternative is returned once. `index` counts as it does without filters: elements in the viewport first, in document order.
