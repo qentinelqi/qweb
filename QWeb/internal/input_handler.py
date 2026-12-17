@@ -30,10 +30,12 @@ from QWeb.internal.exceptions import (
 )
 from QWeb.internal import javascript
 
-Controller = None
+Controller: Any = None  # stays None when pynput can't be used
 try:
     if not os.getenv("QWEB_HEADLESS", None):
-        from pynput.keyboard import Controller
+        from pynput.keyboard import Controller as _PynputController
+
+        Controller = _PynputController
 except ImportError:
     logger.warn("Cannot import pynput.keyboard, no display detected")
 

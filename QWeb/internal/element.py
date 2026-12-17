@@ -474,7 +474,7 @@ def _calculate_closest_distance(element1: WebElement, element2: WebElement) -> f
     -------
     float
     """
-    angle = 0
+    angle = 0.0
     search_direction = CONFIG["SearchDirection"]
     corners_locations1 = _get_corners_locations(element1)
     corners_locations2 = _get_corners_locations(element2)
@@ -635,7 +635,6 @@ def _get_closest_ortho_element(
     -------
     WebElement
     """
-    closest_element = None
     list_len = len(element_list)
     # pylint: disable=no-else-return
     if list_len == 1:
@@ -643,6 +642,7 @@ def _get_closest_ortho_element(
     elif list_len == 0:
         raise IndexError
 
+    closest_element = element_list[0]
     closest_distance = DEFAULT_DISTANCE
     for candidate_element in element_list:
         distance = _calculate_closest_ortho_distance(locator_element, candidate_element)

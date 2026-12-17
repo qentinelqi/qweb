@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - `:has-text()` and `:text-is()` can be used on any element of a `css\=` selector, more than once, and on each alternative of a selector list. `css\=div:has-text("Hello") > button` finds the button under the element whose text matches. `css\=label:has-text("Salutation"), .inputLabel:has-text("Status")` matches either alternative. A filter still can't be placed inside `:has()`, `:not()`, `:is()` or `:where()`.
 
+### Fixed
+- A text filter after an id or class that ends in a CSS hex escape, such as `css\=#\\31 :has-text("Hello")`, no longer fails as an invalid selector.
+
 ## [3.9.0] - 2026-12-03
 
 ### Added

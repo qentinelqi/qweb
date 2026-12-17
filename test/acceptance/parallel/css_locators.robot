@@ -218,6 +218,58 @@ Text Filter On A Parent Or Sibling
     ${elem}=                    GetWebElement               css\=div.labeled:has-text("Salutation") > button, label.field-label:has-text("Nickname") + input    index=2
     Should Be Equal             ${elem.get_attribute("id")}    nick-input
 
+Text Filter Before A Combinator After A Body Selector
+    # ClickElement searches under body, but body itself can still be part of the selector
+    ClickElement                css\=body.home div.labeled:has-text("Salutation") > button
+    VerifyText                  Clicked: Salutation
+    ${count}=                   GetElementCount             css\=body.home div.labeled:has-text("Salutation") > button
+    Should Be Equal As Integers    ${count}                 1
+    ClickElement                css\=body:has-text("Salutation") #status-pick
+    VerifyText                  Clicked: Status
+
+Text Filter Continues From The Innermost Match That Has A Result
+    # the title div has the text too, but no button
+    ${id}=                      GetAttribute                css\=div:has-text("Wrapped offer") > button    id
+    Should Be Equal             ${id}                       wrapped-pick
+    # the nested section has the text and a button, but it is hidden
+    ${id}=                      GetAttribute                css\=section.promo:has-text("Promo") > button    id
+    Should Be Equal             ${id}                       promo-pick
+
+Text Filter Keeps Index Order
+    # document order, also when a match of the first label comes after the second label
+    FOR    ${index}    IN RANGE    1    4
+        ${elem}=                GetWebElement               css\=label.order:has-text("Order") ~ input.order    index=${index}
+        Should Be Equal         ${elem.get_attribute("id")}    order-${index}
+    END
+    # elements in the viewport come first, with and without a selector list
+    FOR    ${locator}    IN    css\=button.far    css\=button.far:has-text("Far")    css\=button.far:has-text("Far"), i:has-text("Nope")
+        ${elem}=                GetWebElement               ${locator}                  index=1
+        Should Be Equal         ${elem.get_attribute("id")}    far-near
+    END
+
+Text Filter With Escapes
+    ${count}=                   GetElementCount             css\=p.quote:has-text("Say \\"hi\\""), p.lower
+    Should Be Equal As Integers    ${count}                 2
+    ${id}=                      GetAttribute                css\=#\\31 23:has-text("Digit") > button    id
+    Should Be Equal             ${id}                       digit-pick
+    ${id}=                      GetAttribute                css\=#\\31 23 button:text-is("Pick")    id
+    Should Be Equal             ${id}                       digit-pick
+
+Missing Space After Text Filter Fails At Once
+    ${start}=                   Evaluate                    time.time()                 modules=time
+    Run Keyword And Expect Error    QWebInvalidSelectorError: *needs a space or a combinator*
+    ...                         ClickElement                css\=div:has-text("Hello")button    timeout=10s
+    ${elapsed}=                 Evaluate                    time.time() - ${start}      modules=time
+    Should Be True              ${elapsed} < 5
+
+Text Filter Before A Combinator When querySelectorAll Is Patched
+    [Documentation]             Lightning synthetic shadow replaces querySelectorAll and contains
+    ExecuteJavascript           Document.prototype.querySelectorAll = Element.prototype.querySelectorAll = function () { return []; }; Node.prototype.contains = function () { return false; };
+    ClickElement                css\=body.home div.labeled:has-text("Hello") > button
+    VerifyText                  Clicked: inner hello
+    ${count}=                   GetElementCount             css\=div.labeled:has-text("Hello") > button, label.field-label:has-text("Nickname") ~ input
+    Should Be Equal As Integers    ${count}                 3
+
 Text Filter In Frame
     ClickElement                css\=button:has-text("In frame")
     VerifyText                  Frame clicked

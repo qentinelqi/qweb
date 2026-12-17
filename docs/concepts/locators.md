@@ -137,11 +137,11 @@ ClickElement    css\=label:has-text("Status") + input
 ClickElement    css\=lightning-combobox label:has-text("Salutation"), .inputLabel:has-text("Status")
 ```
 
-`css\=div:has-text("Hello") > button` finds a `div` whose text contains Hello, then clicks that div's child `button`. The button itself does not need unique text or attributes. `label:has-text("Status") + input` is the input next to that label. A list is a union: an element that matches more than one alternative is returned once, in document order, and `index` counts in that order.
+`css\=div:has-text("Hello") > button` finds a `div` whose text contains Hello, then clicks that div's child `button`. The button itself does not need unique text or attributes. `label:has-text("Status") + input` is the input next to that label. A list is a union: an element that matches more than one alternative is returned once. `index` counts as it does without filters: elements in the viewport first, in document order.
 
 *   Matching is always **case-sensitive**, and whitespace is trimmed and collapsed before comparing. The `PartialMatch` and `CaseInsensitive` settings and the `partial_match` argument don't affect text filters.
 *   Several filters on the same element must all match. `:has-text("Hello"):text-is("Hello world")` keeps an element only when its text contains Hello and is exactly `Hello world`.
-*   If one match contains another (a card inside a card), only the **innermost** match is kept, and the rest of the selector continues from that inner element. In the example below, `css\=div.card:has-text("Hello") > button` clicks `Inner`. The outer card contains Hello too, so it is dropped before its button is considered. `index` is applied after that. On a normal page, containment stops at a real shadow root. Salesforce Lightning synthetic shadow hides that relationship from the usual DOM check, so there QWeb uses the physical tree: a component wrapper and the element inside it do not both count.
+*   If one match contains another (a card inside a card), only the **innermost** match is kept. `index` is applied after that. In the first example below, `css\=div.card:has-text("Hello") > button` clicks `Inner`: both cards contain Hello and have a button, so the inner card wins. On a normal page, containment stops at a real shadow root. Salesforce Lightning synthetic shadow hides that relationship from the usual DOM check, so there QWeb uses the physical tree: a component wrapper and the element inside it do not both count.
 
 ```html
 <div class="card">Hello
@@ -150,6 +150,17 @@ ClickElement    css\=lightning-combobox label:has-text("Salutation"), .inputLabe
 </div>
 ```
 
+*   When the filter is on an earlier element, only the matches that lead to a visible result count. Below, the title contains Hello but has no button, so `css\=div:has-text("Hello") > button` continues from the card and finds `Open`. A hidden copy of the text doesn't get in the way either.
+
+```html
+<div class="card">
+  <div class="title">Hello</div>
+  <button>Open</button>
+</div>
+```
+
+*   Put a filter on a specific element, such as `.card:has-text("Hello") button`. With `*` or `div`, a large container also contains the text, so if the button you want can't be found, the locator can match **another button** elsewhere in that container. This happens easily with [buttons in a different shadow root](shadow_dom.md#when-the-text-and-the-button-are-in-different-shadow-roots).
+*   After a filter, write a space or a combinator before the next element: `div:has-text("Hello") button`. `div:has-text("Hello")button` fails at once.
 *   A filter can't be written inside `:has()`, `:not()`, `:is()` or `:where()`. `css\=div:has(span:has-text("Save"))` and `css\=div:not(:has-text("Save"))` fail at once.
 *   The text can be in double or single quotes. To escape a quote inside the same kind of quotes, write `\\"` in Robot Framework source. Write two or more consecutive spaces as `${SPACE}`.
 

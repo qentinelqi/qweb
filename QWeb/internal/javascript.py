@@ -48,6 +48,7 @@ _GET_ALL_DROPDOWN_ELEMENTS_FROM_SHADOW_DOM_JS = load_js('get_all_dropdown_elemen
 _GET_ITEM_ELEMENTS_FROM_SHADOW_DOM_JS = load_js('get_item_elements_from_shadow_dom.js')
 _FILTER_BY_TEXT_JS = load_js('filter_by_text.js')
 _MERGE_CSS_MATCHES_JS = load_js('merge_css_matches.js')
+_FIND_CSS_BRANCHES_JS = load_js('find_css_branches.js')
 _GET_CSS_ELEMENTS_FROM_SHADOW_DOM_JS = load_js('get_css_elements_from_shadow_dom.js')
 _GET_CSS_ELEMENTS_SYNTHETIC_JS = load_js('get_css_elements_synthetic.js')
 
@@ -104,7 +105,12 @@ def get_css_elements_from_shadow_dom(
     """Find elements matching CSS selector under root (default: document), including
     open shadow roots. Each tree is queried separately, so selectors don't cross shadow
     boundaries (using external JS file, preloaded)."""
-    js = _GET_RECURSIVE_WALK_JS + "\n" + _GET_CSS_ELEMENTS_FROM_SHADOW_DOM_JS
+    js = (
+        _GET_RECURSIVE_WALK_JS
+        + "\n"
+        + _GET_CSS_ELEMENTS_FROM_SHADOW_DOM_JS
+        + "\nreturn getCssElementsFromShadowDom(...arguments);"
+    )
     return execute_javascript(js, root, selector)
 
 
@@ -146,33 +152,42 @@ def get_css_elements_synthetic(
     return execute_javascript(js, root, selector, pierce)
 
 
-def get_css_elements_relative(root: WebElement, combinator: str, css: str) -> list[WebElement]:
-    """Elements matched from root across one combinator.
+def find_css_branches(
+    root: Optional[WebElement],
+    branches: list[dict[str, Any]],
+    pierce: bool,
+    allowed: Optional[list[WebElement]] = None,
+) -> list[WebElement]:
+    """Elements matching any of the parsed css= alternatives, in document order.
 
-    ``combinator`` is ``" "`` (descendant), ``">"``, ``"+"`` or ``"~"``. ``css`` is one
-    compound, without text filters. Stays in the element's own tree.
+    See find_css_branches.js for the format of ``branches``. Without ``allowed``, returns
+    every possible result. With ``allowed`` (the visible ones of those), also applies
+    "innermost match wins" and returns the final results.
     """
-    js = (
-        _GET_CSS_ELEMENTS_SYNTHETIC_JS
-        + "\nreturn qwebRelativeCss(arguments[0], arguments[1], arguments[2]);"
+    js = "\n".join(
+        (
+            _GET_RECURSIVE_WALK_JS,
+            _GET_CSS_ELEMENTS_FROM_SHADOW_DOM_JS,
+            _GET_CSS_ELEMENTS_SYNTHETIC_JS,
+            _FILTER_BY_TEXT_JS,
+            _MERGE_CSS_MATCHES_JS,
+            _FIND_CSS_BRANCHES_JS,
+            "return qwebFindCssBranches(...arguments);",
+        )
     )
-    return execute_javascript(js, root, combinator, css)
+    patched = query_selector_all_is_patched()
+    return execute_javascript(js, root, branches, pierce, patched, allowed)
 
 
 def filter_elements_by_text(
-    web_elements: list[WebElement], kind: str, text: str, innermost: bool = True
+    web_elements: list[WebElement], kind: str, text: str
 ) -> list[WebElement]:
-    """Keep elements whose normalized innerText matches text.
+    """Keep elements whose normalized innerText matches text, innermost match wins.
 
     kind is "has-text" (substring) or "text-is" (exact). Matching is case-sensitive.
-    When innermost is true, an element that contains another match is dropped.
     """
-    return execute_javascript(_FILTER_BY_TEXT_JS, web_elements, kind, text, innermost)
-
-
-def merge_css_matches(web_elements: list[WebElement]) -> list[WebElement]:
-    """Drop duplicates and order elements the way one CSS selector list would."""
-    return execute_javascript(_MERGE_CSS_MATCHES_JS, web_elements)
+    js = _FILTER_BY_TEXT_JS + "\nreturn filterByText(...arguments);"
+    return execute_javascript(js, web_elements, kind, text)
 
 
 def get_css_selector_error(selector: str) -> Optional[str]:

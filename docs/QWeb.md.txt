@@ -250,8 +250,13 @@ no text of its own, put the filter on the parent or sibling that does:
   ``partial_match`` argument don't affect text filters. (Anchor texts still follow them.)
 - Filters on the same element must all match.
 - If one match contains another, for example a card inside a card, only the innermost one
-  is kept, and the rest of the selector continues from that element. ``index`` is applied
-  after that. A selector list returns the union in document order, once per element.
+  is kept. When the filter is on an earlier element, as in ``div:has-text("Hello") > button``,
+  only the matches that lead to a visible result count: a title inside the card that has the
+  text but no button is skipped. ``index`` is applied after that.
+- A selector list returns each matching element once. ``index`` counts as it does without
+  filters: elements in the viewport first, in document order.
+- After a filter, write a space or a combinator before the next element:
+  ``div:has-text("Hello") button``, not ``div:has-text("Hello")button``.
 - A filter can't be placed inside ``:has()``, ``:not()``, ``:is()`` or ``:where()``.
 - The text can be in double or single quotes. Inside the quotes a backslash escapes the
   next character; in Robot Framework source write it as ``\\``, e.g.

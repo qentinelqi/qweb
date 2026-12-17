@@ -71,5 +71,3 @@ function qwebMergeCssMatches(elements) {
     unique.sort(qwebCompareNodes);
     return unique;
 }
-
-return qwebMergeCssMatches(arguments[0]);
