@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- A synchronous XMLHttpRequest and the wait's request counter (acceptance/parallel/sync_xhr.robot).
+     The request goes to a data: URL so the page works from file:// with no server. -->
+<html>
+<head><meta charset="utf-8"><title>Synchronous request</title></head>
+<body>
+<button onclick="syncReq()">Sync request</button>
+<button onclick="asyncReq()">Async request</button>
+<p id="out">Ready</p>
+<script>
+function syncReq() {
+  var x = new XMLHttpRequest();
+  x.open('GET', 'data:text/plain,ok', false);   // false = synchronous
+  x.send();
+  document.getElementById('out').textContent = 'Sync done ' + x.responseText;
+}
+function asyncReq() {
+  var x = new XMLHttpRequest();
+  x.open('GET', 'data:text/plain,ok', true);
+  x.onloadend = function () { document.getElementById('out').textContent = 'Async done ' + x.responseText; };
+  x.send();
+}
+</script>
+</body>
+</html>
