@@ -95,6 +95,8 @@ Empty CSS Selector Fails At Once
     ...                         ClickElement                css\=                       timeout=10s
 
 CSS Element In Frame
+    # Firefox does not scroll an off-screen iframe into view on click. Hover does.
+    HoverElement                css\=#in-frame
     ClickElement                css\=#in-frame
     VerifyText                  Frame clicked
 
@@ -271,6 +273,8 @@ Text Filter Before A Combinator When querySelectorAll Is Patched
     Should Be Equal As Integers    ${count}                 3
 
 Text Filter In Frame
+    # Firefox does not scroll an off-screen iframe into view on click. Hover does.
+    HoverElement                css\=button:has-text("In frame")
     ClickElement                css\=button:has-text("In frame")
     VerifyText                  Frame clicked
 
