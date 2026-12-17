@@ -315,7 +315,8 @@ class QWeb:
         ClickElement      css\=button:has-text("Save"):enabled
         ClickElement      css\=div:has-text("Hello") > button
         ClickElement      css\=label:has-text("Status") + input
-        ClickElement      css\=label:has-text("Salutation"), .field:has-text("Status")
+        # matches either one, whichever is found
+        ClickElement      css\=label:has-text("Status"), .field:has-text("Status")
 
     - Matching is always case-sensitive. Whitespace in the element's text is trimmed and
       collapsed before comparing. The ``PartialMatch`` and ``CaseInsensitive`` settings and the
