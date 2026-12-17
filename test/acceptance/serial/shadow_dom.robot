@@ -247,6 +247,8 @@ CSS text filter on a parent inside Shadow DOM
     VerifyText                  This should be hidden
     ClickElement                css\=button:has-text("Missing"), button:has-text("Click me")
     VerifyNoText                This should be hidden       timeout=1s
+    # :host() can be in front of the filtered element
+    VerifyElement               css\=:host(*) #shadowClickTarget:has-text("Click me") > button
 
 CSS selectors don't cross shadow boundaries
     [Documentation]             Documents the limit: each tree is queried on its own

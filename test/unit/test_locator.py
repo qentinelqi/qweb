@@ -16,6 +16,7 @@
 # ---------------------------
 
 import pytest
+from QWeb.internal.css_selector import to_search_steps
 from QWeb.internal.exceptions import (
     QWebInvalidSelectorError,
     QWebValueError,
@@ -218,6 +219,63 @@ def test_text_filters_in_lists_and_before_combinators(locator, expected):
 
 
 @pytest.mark.parametrize(
+    "locator, expected",
+    [
+        # escaped quote inside the filter text doesn't end the text
+        (
+            r'css=p:has-text("Say \"hi, you\" > me"), span',
+            [([("p", [(HAS_TEXT, 'Say "hi, you" > me')])], []), ([("span", [])], [])],
+        ),
+        (
+            r'css=div[title="a\" b"]:has-text("Hi") > i',
+            [([(r'div[title="a\" b"]', [(HAS_TEXT, "Hi")]), ("i", [])], [">"])],
+        ),
+        # the whitespace after a hex escape belongs to the escape
+        (
+            r'css=#\31 23:has-text("Hi") > button',
+            [([(r"#\31 23", [(HAS_TEXT, "Hi")]), ("button", [])], [">"])],
+        ),
+        (
+            r'css=#\31  b:has-text("Hi"):hover',
+            [([("#\\31 ", []), ("b:hover", [(HAS_TEXT, "Hi")])], [" "])],
+        ),
+        (
+            r'css=.a\>b:has-text("Hi") + i',
+            [([(r".a\>b", [(HAS_TEXT, "Hi")]), ("i", [])], ["+"])],
+        ),
+    ],
+)
+def test_escapes_in_lists_and_before_combinators(locator, expected):
+    assert _branches(locator) == expected
+
+
+def test_hex_escape_before_trailing_filter():
+    assert parse_locator(r'css=#\31 :has-text("Hi")').value == r"#\31"
+    assert parse_locator(r'css=#\31  :has-text("Hi")').value == r"#\31  *"
+
+
+@pytest.mark.parametrize(
+    "locator, start, filters, steps",
+    [
+        (
+            'css=body.home > div p:has-text("A") > b i:text-is("B")',
+            "body.home>div  p",
+            [[HAS_TEXT, "A"]],
+            [
+                {"combinator": ">", "css": "b", "filters": []},
+                {"combinator": " ", "css": "i", "filters": [[TEXT_IS, "B"]]},
+            ],
+        ),
+        (r'css=#\31  b:has-text("A"):hover', r"#\31   b:hover", [[HAS_TEXT, "A"]], []),
+        ('css=div > p, b:has-text("A")', "div>p", [], []),
+    ],
+)
+def test_search_steps_start_at_first_filter(locator, start, filters, steps):
+    branch = parse_locator(locator).branches[0]
+    assert to_search_steps(branch) == {"start": start, "filters": filters, "steps": steps}
+
+
+@pytest.mark.parametrize(
     "locator, reason",
     [
         ("css=", "selector is empty"),
@@ -230,6 +288,10 @@ def test_text_filters_in_lists_and_before_combinators(locator, expected):
         ('css=div:has-text("Hi"),', "empty selector"),
         ('css=,span:has-text("Hi")', "empty selector"),
         ('css=div:has-text("Hi") >', "missing an element"),
+        ('css=> div:has-text("Hi") > b', "missing an element"),
+        ('css=div:has-text("Hi") > > b', "missing an element"),
+        ('css=div:has-text("Hi")button', "needs a space or a combinator before 'button'"),
+        ('css=div:has-text("Hi")*', "needs a space or a combinator"),
         ("css=div:has-text(Hi)", "must be in quotes"),
         ('css=div:has-text("Hi)', "no closing quote"),
         ('css=div:has-text("Hi"', "missing the closing parenthesis"),

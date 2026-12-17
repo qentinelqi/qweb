@@ -28,7 +28,8 @@ Supported forms:
 
 from __future__ import annotations
 from dataclasses import dataclass
-from typing import Optional
+from string import hexdigits
+from typing import Iterator, Optional
 
 from QWeb.internal.exceptions import QWebInvalidSelectorError
 
@@ -186,6 +187,47 @@ def _filter_kind_at(selector: str, pos: int) -> Optional[str]:
     return None
 
 
+def _after_escape(selector: str, pos: int) -> int:
+    """Return the index after the CSS escape that starts with the backslash at pos.
+
+    A hex escape has one to six digits and can end with one whitespace character that
+    belongs to the escape: ``#\\31 23`` is the id ``123``, not two elements.
+    """
+    end = pos + 1
+    while end < len(selector) and end - pos <= 6 and selector[end] in hexdigits:
+        end += 1
+    if end == pos + 1:
+        return pos + 2  # escaped character, e.g. \" or \:
+    if end < len(selector) and selector[end].isspace():
+        end += 1
+    return end
+
+
+def _iter_syntax(selector: str) -> Iterator[tuple[int, str, int]]:
+    """Yield (index, character, nesting depth) for characters that are CSS syntax.
+
+    Contents of quoted strings and escapes are skipped. The opening quote and the
+    backslash of an escape are yielded, because they are part of the element's selector.
+    """
+    depth = 0
+    quote: Optional[str] = None
+    i = 0
+    while i < len(selector):
+        char = selector[i]
+        if not quote:
+            yield i, char, depth
+        if char == "\\":
+            i = i + 2 if quote else _after_escape(selector, i)
+            continue
+        if quote:
+            quote = None if char == quote else quote
+        elif char in ("'", '"'):
+            quote = char
+        else:
+            depth += _DEPTH_CHANGE.get(char, 0)
+        i += 1
+
+
 def _scan_selector(selector: str) -> tuple[list[tuple[int, str, int]], bool]:
     """Find text filter tokens outside quotes and CSS escapes.
 
@@ -194,25 +236,11 @@ def _scan_selector(selector: str) -> tuple[list[tuple[int, str, int]], bool]:
     """
     filters: list[tuple[int, str, int]] = []
     has_top_level_comma = False
-    depth = 0
-    quote: Optional[str] = None
-    i = 0
-    while i < len(selector):
-        char = selector[i]
-        if char == "\\":
-            i += 2  # CSS escape, skip next character
-            continue
-        if quote:
-            quote = None if char == quote else quote
-        elif char in ("'", '"'):
-            quote = char
-        else:
-            kind = _filter_kind_at(selector, i)
-            if kind:
-                filters.append((i, kind, depth))
-            depth += _DEPTH_CHANGE.get(char, 0)
-            has_top_level_comma = has_top_level_comma or (char == "," and depth == 0)
-        i += 1
+    for i, char, depth in _iter_syntax(selector):
+        kind = _filter_kind_at(selector, i)
+        if kind:
+            filters.append((i, kind, depth))
+        has_top_level_comma = has_top_level_comma or (char == "," and depth == 0)
     return filters, has_top_level_comma
 
 
@@ -220,7 +248,8 @@ def _filter_base(base: str, raw: str, token: str) -> str:
     """Return the selector part before the text filter, ready for querySelectorAll."""
     if not base.strip():
         raise _invalid(raw, f'{token}) needs a selector before it, e.g. css=*{token}"text")')
-    if base != base.rstrip() or base.rstrip().endswith(_COMBINATORS):
+    last, char, _depth = list(_iter_syntax(base))[-1]
+    if last == len(base) - 1 and (char.isspace() or char in _COMBINATORS):
         # "div :has-text(...)" means any descendant of div, like "div *"
         base = base + "*"
     return base.strip()
@@ -251,87 +280,38 @@ def _split_selector_list(selector: str, raw: str) -> list[str]:
     """Split on commas at depth 0, outside quotes."""
     parts: list[str] = []
     start = 0
-    depth = 0
-    quote: Optional[str] = None
-    i = 0
-    while i < len(selector):
-        char = selector[i]
-        if char == "\\" and not quote:
-            i += 2
-            continue
-        if quote:
-            if char == quote:
-                quote = None
-            i += 1
-            continue
-        if char in ("'", '"'):
-            quote = char
-        elif char in "([":
-            depth += 1
-        elif char in ")]":
-            depth -= 1
-        elif char == "," and depth == 0:
+    for i, char, depth in _iter_syntax(selector):
+        if char == "," and depth == 0:
             parts.append(selector[start:i].strip())
             start = i + 1
-        i += 1
     parts.append(selector[start:].strip())
     if any(not part for part in parts):
         raise _invalid(raw, "selector list has an empty selector")
     return parts
 
 
-def _split_complex(selector: str) -> tuple[list[str], list[str]]:
+def _split_complex(selector: str, raw: str) -> tuple[list[str], list[str]]:
     """Split one alternative into compounds and the combinators between them."""
     compounds: list[str] = []
     combinators: list[str] = []
     start = 0
-    depth = 0
-    quote: Optional[str] = None
-    i = 0
-    length = len(selector)
-    while i < length:
-        char = selector[i]
-        if char == "\\" and not quote:
-            i += 2
-            continue
-        if quote:
-            if char == quote:
-                quote = None
-            i += 1
-            continue
-        if char in ("'", '"'):
-            quote = char
-            i += 1
-            continue
-        if char in "([":
-            depth += 1
-            i += 1
-            continue
-        if char in ")]":
-            depth -= 1
-            i += 1
-            continue
-        if depth == 0 and char in _COMBINATORS:
-            compounds.append(selector[start:i].strip())
-            combinators.append(char)
-            i += 1
-            while i < length and selector[i].isspace():
-                i += 1
-            start = i
-            continue
-        if depth == 0 and char.isspace():
-            j = i + 1
-            while j < length and selector[j].isspace():
-                j += 1
-            left = selector[start:i].strip()
-            if left and j < length and selector[j] not in _COMBINATORS:
-                compounds.append(left)
-                combinators.append(" ")
-                start = j
-            i = j
-            continue
-        i += 1
-    compounds.append(selector[start:].strip())
+    gap: Optional[int] = None  # where the whitespace / combinator after a compound starts
+    combinator = " "
+    for i, char, depth in _iter_syntax(selector):
+        if depth == 0 and (char.isspace() or char in _COMBINATORS):
+            if gap is None:
+                gap = i
+            if char in _COMBINATORS:
+                if combinator != " ":
+                    raise _invalid(raw, "selector is missing an element")
+                combinator = char
+        elif gap is not None:
+            compounds.append(selector[start:gap])
+            combinators.append(combinator)
+            start, gap, combinator = i, None, " "
+    if combinator != " ":
+        raise _invalid(raw, "selector is missing an element")
+    compounds.append(selector[start:])
     return compounds, combinators
 
 
@@ -341,59 +321,34 @@ def _compound_from_text(compound: str, raw: str) -> Compound:
         raise _invalid(raw, "selector is missing an element")
     filters: list[TextFilter] = []
     kept: list[str] = []
-    depth = 0
-    quote: Optional[str] = None
-    i = 0
-    length = len(compound)
-    while i < length:
-        char = compound[i]
-        if char == "\\" and not quote:
-            kept.append(char)
-            if i + 1 < length:
-                kept.append(compound[i + 1])
-            i += 2
-            continue
-        if quote:
-            kept.append(char)
-            if char == quote:
-                quote = None
-            i += 1
-            continue
-        if char in ("'", '"'):
-            quote = char
-            kept.append(char)
-            i += 1
-            continue
+    end = 0
+    for i, _char, depth in _iter_syntax(compound):
         kind = _filter_kind_at(compound, i)
-        if kind:
-            token = f":{kind}("
-            if depth != 0:
-                raise _invalid(
-                    raw,
-                    f"{token}) can't be used inside another pseudo-class "
-                    "such as :has(), :not(), :is() or :where()",
-                )
-            text, end = _read_filter_argument(compound, i + len(token), raw, token)
-            normalized = normalize_text(text)
-            if not normalized:
-                raise _invalid(raw, f"{token}) text is empty")
-            filters.append(TextFilter(kind, normalized))
-            i = end
+        if not kind:
             continue
-        if char in "([":
-            depth += 1
-        elif char in ")]":
-            depth -= 1
-        kept.append(char)
-        i += 1
-    css = "".join(kept).strip()
-    return Compound(css or "*", tuple(filters))
+        token = f":{kind}("
+        if depth != 0:
+            raise _invalid(
+                raw,
+                f"{token}) can't be used inside another pseudo-class "
+                "such as :has(), :not(), :is() or :where()",
+            )
+        kept.append(compound[end:i])
+        text, end = _read_filter_argument(compound, i + len(token), raw, token)
+        # Only another :pseudo, .class, #id or [attribute] can continue the same element
+        if end < len(compound) and compound[end] not in ":.#[":
+            rest = compound[end:]
+            raise _invalid(raw, f"{token}) needs a space or a combinator before '{rest}'")
+        normalized = normalize_text(text)
+        if not normalized:
+            raise _invalid(raw, f"{token}) text is empty")
+        filters.append(TextFilter(kind, normalized))
+    kept.append(compound[end:])
+    return Compound("".join(kept) or "*", tuple(filters))
 
 
 def _parse_branch(selector: str, raw: str) -> SelectorBranch:
-    texts, combinators = _split_complex(selector)
-    if len(combinators) != len(texts) - 1:
-        raise _invalid(raw, "selector is missing an element")
+    texts, combinators = _split_complex(selector, raw)
     compounds = tuple(_compound_from_text(text, raw) for text in texts)
     return SelectorBranch(compounds, tuple(combinators))
 
