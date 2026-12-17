@@ -1,13 +1,13 @@
-# Deploy Zensical documentation to GitHub Pages
-# This workflow builds the docs with Zensical and publishes to gh-pages branch
+# Deploy Zensical documentation to GitHub Pages.
+# Runs when a GitHub release is published, and builds the tagged commit.
+# A draft, a git tag alone, and a merge do not publish the site.
+# Run this workflow manually to publish outside a release.
 
 name: Deploy Zensical Docs
 
 on:
-  push:
-    branches:
-      - master
-      - main
+  release:
+    types: [published]
   workflow_dispatch:
 
 jobs:
