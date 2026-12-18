@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Replaced `robotframework-debuglibrary` 2.5.0 with `robotframework-debug` 4.7.0. `Debug On` and the `DEV_MODE` pause still open the interactive shell through the same keywords.
+
+### Fixed
+- `Debug Off` closes the interactive shell by queuing `exit`. The previous Ctrl+D keystroke never reached the shell in Cursor's terminal.
+- Leaving the shell with `exit` restores `SearchMode`, `DefaultTimeout` and `Debug_Run`. `Debug On` applies that cleanup when the shell returns.
+
 ## [3.9.0] - 2026-12-03
 
 ### Added
