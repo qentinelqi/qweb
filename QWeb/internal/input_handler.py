@@ -74,7 +74,9 @@ class InputHandler:
         clear_key = self.check_key(kwargs.get("clear_key", self.clear_key))
         shadow_dom = kwargs.get("shadow_dom", False)
         if not clear_key:
-            if self.is_editable_text_element(input_element):
+            if self.is_range_input(input_element):
+                pass
+            elif self.is_editable_text_element(input_element):
                 javascript.execute_javascript(
                     "arguments[0].innerText = '';"
                     "arguments[0].dispatchEvent(new InputEvent('input', "
@@ -124,6 +126,19 @@ class InputHandler:
         if not input_element.is_enabled():
             logger.warn("Element not enabled. Try with alternative input method?")
             raise QWebInvalidElementStateError("Input element is not enabled")
+        # Range input is handled by the selenium writer
+        if InputHandler.is_range_input(input_element):
+            if not input_text.isdigit():
+                raise QWebValueError(f"A range input takes a number, got '{input_text}'")
+            javascript.execute_javascript("var el = arguments[0];"
+                                          "try { el.focus(); } catch (e) {}"
+                                          f"el.value = '{input_text}';"
+                                          "el.dispatchEvent(new Event('input', "
+                                          "{bubbles: true, composed: true}));"
+                                          "el.dispatchEvent(new Event('change', "
+                                          "{bubbles: true, composed: true}));"
+                                          f"return el.value;", input_element)
+            return
         input_element.send_keys(input_text)
 
     @staticmethod
@@ -151,6 +166,14 @@ class InputHandler:
     def is_editable_text_element(input_element: WebElement) -> bool:
         if javascript.execute_javascript(
             'return arguments[0].getAttribute("contenteditable") == "true"', input_element
+        ):
+            return True
+        return False
+
+    @staticmethod
+    def is_range_input(input_element: WebElement) -> bool:
+        if javascript.execute_javascript(
+            'return arguments[0].getAttribute("type") == "range"', input_element
         ):
             return True
         return False

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Range inputs</title>
+<style> body { font: 14px sans-serif; margin: 20px; } label { display: block; margin-top: 14px; } input { width: 260px; } </style>
+</head>
+<body>
+<!-- A slider. `.value = ""` sets it to the middle of its range, and digit keys
+     do not move it. -->
+<label for="volume">Volume</label>
+<input id="volume" type="range" min="0" max="100" value="20">
+
+<!-- A slider that only takes whole tens. -->
+<label for="rating">Rating</label>
+<input id="rating" type="range" min="0" max="100" step="10" value="50">
+
+<!-- A slider inside a shadow tree, with the listeners on its host. -->
+<slider-box id="depth" label="Depth" value="50"></slider-box>
+
+<!-- A text input on the same page. -->
+<label for="name">Name</label>
+<input id="name" type="text" value="old name">
+
+<p id="heard">heard:</p>
+<p id="committed">committed:</p>
+<script>
+  var heard = {}, committed = {};
+  function show() {
+    function list(o) { return Object.keys(o).map(function (k) { return k + '=[' + o[k] + ']'; }).join(' '); }
+    document.getElementById('heard').textContent = 'heard: ' + list(heard);
+    document.getElementById('committed').textContent = 'committed: ' + list(committed);
+  }
+  function listen(el, id, on) {
+    on.addEventListener('input', function () { heard[id] = el.value; show(); });
+    on.addEventListener('change', function () { committed[id] = el.value; show(); });
+  }
+  ['volume', 'rating'].forEach(function (id) { var el = document.getElementById(id); listen(el, id, el); });
+  customElements.define('slider-box', class extends HTMLElement {
+    connectedCallback() {
+      var id = this.id;
+      var root = this.attachShadow({ mode: 'open' });
+      root.innerHTML = '<label for="' + id + '-f" style="display:block;margin-top:14px"></label>' +
+        '<input id="' + id + '-f" type="range" min="0" max="100" style="width:260px">';
+      root.querySelector('label').textContent = this.getAttribute('label');
+      var el = root.querySelector('input');
+      el.value = this.getAttribute('value');
+      listen(el, id, this);
+    }
+  });
+  show();
+</script>
+</body>
+</html>
