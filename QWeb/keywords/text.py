@@ -911,11 +911,19 @@ def get_text(
             kwargs["element_kw"] = True
             shadow_dom = CONFIG["ShadowDOM"]
             if shadow_dom:
-                web_element = internal_text.get_items_including_shadow_dom(locator, tag, **kwargs)[
-                    anchor_int
-                ]
+                # Same matching rule as the light DOM branch below: partial
+                # unless the call or PartialMatch says otherwise.
+                kwargs["partial_match"] = kwargs.get("partial_match", CONFIG["PartialMatch"])
+                found = internal_text.get_items_including_shadow_dom(locator, tag, **kwargs)
             else:
-                web_element = element.get_elements_by_attributes(tag, locator, **kwargs)[anchor_int]
+                found = element.get_elements_by_attributes(tag, locator, **kwargs)
+            if len(found) <= anchor_int:
+                # Not found (yet): the timeout decorator retries this error.
+                raise QWebElementNotFoundError(
+                    f'No element with tag "{tag}" and attribute value "{locator}" '
+                    f"at index {anchor_int + 1}"
+                )
+            web_element = found[anchor_int]
         except ValueError as e:
             raise QWebValueError(
                 "Only index is allowed anchor when searching element by it's attribute"

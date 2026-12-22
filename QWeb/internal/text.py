@@ -567,7 +567,9 @@ def get_items_including_shadow_dom(text: str, tag: str, **kwargs) -> list[WebEle
         javascript.get_item_elements_from_shadow_dom(tag), **kwargs
     )
 
-    matches = javascript.get_by_attributes(web_elements, text, False)
+    # Exact unless the caller passes partial_match (GetText does).
+    partial_match = util.par2bool(kwargs.get("partial_match", False))
+    matches = javascript.get_by_attributes(web_elements, text, partial_match)
     full, partial = matches.get("full", []), matches.get("partial", [])
     shadow_elements = full + partial
     if shadow_elements:
