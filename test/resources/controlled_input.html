@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Inputs whose component keeps its own copy of the value</title>
+<style> body { font: 14px sans-serif; margin: 20px; } label { display: block; margin-top: 14px; } input, [contenteditable] { width: 260px; } [contenteditable] { border: 1px solid #888; padding: 2px; } </style>
+</head>
+<body>
+<!-- A component that keeps the value in its own model, updates the model only
+     from `input` events, and draws the field from the model again on the next
+     key. A script that sets `.value` without an event changes nothing the
+     component knows about. -->
+<label for="controlled">Controlled</label>
+<input id="controlled" type="text" data-model value="OldValue">
+
+<label for="empty">Empty Controlled</label>
+<input id="empty" type="text" data-model value="">
+
+<!-- The same component with its field inside a shadow tree and its listener on
+     the host, outside the tree. -->
+<model-box id="boxed" label="Boxed" value="OldValue"></model-box>
+
+<!-- The same component around an editable element. -->
+<p id="note-label">Note</p>
+<div id="note" contenteditable="true" aria-labelledby="note-label" data-model>OldNote</div>
+
+<!-- A plain native input, no model. Its events are listed below. -->
+<label for="plain">Plain</label>
+<input id="plain" type="text" value="old plain value">
+
+<p id="models">models:</p>
+<p id="events">plain events:</p>
+<script>
+  var models = {};
+  function read(el) { return el.isContentEditable ? el.innerText : el.value; }
+  function draw(el, text) { if (el.isContentEditable) { el.innerText = text; } else { el.value = text; } }
+  function show() {
+    document.getElementById('models').textContent =
+      'models: ' + Object.keys(models).map(function (k) { return k + '=[' + models[k] + ']'; }).join(' ');
+  }
+  function control(el, id, listenOn) {
+    models[id] = read(el);
+    listenOn.addEventListener('input', function () { models[id] = read(el); show(); });
+    el.addEventListener('keydown', function () { if (read(el) !== models[id]) { draw(el, models[id]); } });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-model]'), function (el) {
+    control(el, el.id, el);
+  });
+  customElements.define('model-box', class extends HTMLElement {
+    connectedCallback() {
+      var id = this.id;
+      var root = this.attachShadow({ mode: 'open' });
+      root.innerHTML = '<label for="' + id + '-f" style="display:block;margin-top:14px"></label>' +
+        '<input id="' + id + '-f" type="text" style="width:260px">';
+      root.querySelector('label').textContent = this.getAttribute('label');
+      var el = root.querySelector('input');
+      el.value = this.getAttribute('value');
+      control(el, id, this);
+      show();
+    }
+  });
+  var seen = [];
+  ['focus', 'blur', 'input', 'change'].forEach(function (type) {
+    document.getElementById('plain').addEventListener(type, function (e) {
+      seen.push(type + (type === 'input' ? '(' + e.target.value + ')' : ''));
+      document.getElementById('events').textContent = 'plain events: ' + seen.join(' ');
+    });
+  });
+  show();
+</script>
+</body>
+</html>

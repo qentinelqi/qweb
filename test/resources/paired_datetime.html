@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+<body>
+<label for="company">Company</label>
+<input id="company" value="Acme">
+
+<div id="start-row">
+  <div>
+    <label for="start-date">Start Date</label>
+    <input id="start-date" value="Dec 22, 2026">
+  </div>
+  <div>
+    <label for="start-time">Start Time</label>
+    <input id="start-time" aria-label="Start Time" value="10:00 AM">
+  </div>
+</div>
+
+<div id="shadow-row">
+  <shadow-start-date></shadow-start-date>
+  <shadow-start-time></shadow-start-time>
+</div>
+
+<script>
+function bindPair(date, time) {
+  // Commit (change) with an empty date clears the time. A later commit then
+  // fills the current time. Live input events do not.
+  date.addEventListener("change", function () {
+    if (date.value === "") {
+      time.value = "";
+    } else if (time.value === "") {
+      time.value = "NOW";
+    }
+  });
+}
+
+bindPair(document.getElementById("start-date"), document.getElementById("start-time"));
+
+class ShadowStartDate extends HTMLElement {
+  constructor() {
+    super();
+    const root = this.attachShadow({mode: "open"});
+    root.innerHTML = '<label for="d">Shadow Start Date</label><input id="d" value="Dec 22, 2026">';
+  }
+}
+class ShadowStartTime extends HTMLElement {
+  constructor() {
+    super();
+    const root = this.attachShadow({mode: "open"});
+    root.innerHTML = '<label>Shadow Start Time</label><input aria-label="Shadow Start Time" value="10:00 AM">';
+  }
+}
+customElements.define("shadow-start-date", ShadowStartDate);
+customElements.define("shadow-start-time", ShadowStartTime);
+
+bindPair(
+  document.querySelector("shadow-start-date").shadowRoot.querySelector("input"),
+  document.querySelector("shadow-start-time").shadowRoot.querySelector("input")
+);
+</script>
+</body>
+</html>

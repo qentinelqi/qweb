@@ -67,16 +67,33 @@ class InputHandler:
     def write(self, input_element: WebElement, input_text: str, **kwargs) -> None:
         """Writes the given text using configured writer."""
         write = self._get_writer()
-        # By clearing the input field with Javascript,
-        # we avoid triggering focus events right after
-        # clear and trigger them only on send_keys call.
+        # Clear in the page and emit input, without focusing or firing change.
+        # element.clear() does both, and a Salesforce date/time pair treats that
+        # empty change as clearing the time. The native setter is required so a
+        # framework value tracker does not ignore the event.
         clear_key = self.check_key(kwargs.get("clear_key", self.clear_key))
         shadow_dom = kwargs.get("shadow_dom", False)
         if not clear_key:
             if self.is_editable_text_element(input_element):
-                javascript.execute_javascript('arguments[0].innerText=""', input_element)
+                javascript.execute_javascript(
+                    "arguments[0].innerText = '';"
+                    "arguments[0].dispatchEvent(new InputEvent('input', "
+                    "{bubbles: true, composed: true}));",
+                    input_element,
+                )
             else:
-                javascript.execute_javascript('arguments[0].value = ""', input_element)
+                javascript.execute_javascript(
+                    "var el = arguments[0];"
+                    "var Ctor = el instanceof HTMLTextAreaElement "
+                    "? window.HTMLTextAreaElement : window.HTMLInputElement;"
+                    "var desc = Object.getOwnPropertyDescriptor("
+                    "Ctor.prototype, 'value');"
+                    "if (desc && desc.set) { desc.set.call(el, ''); }"
+                    "else { el.value = ''; }"
+                    "el.dispatchEvent(new InputEvent('input', "
+                    "{bubbles: true, composed: true}));",
+                    input_element,
+                )
         else:
             input_element.send_keys(*[key for key in clear_key if key is not None])
         try:
