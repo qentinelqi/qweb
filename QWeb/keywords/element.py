@@ -549,8 +549,10 @@ def get_webelement(
     elem_index = kwargs.get("index", None)
     kwargs["index"] = kwargs.get("index", 1)
     kwargs["timeout"] = timeout
-    kwargs["continue_search"] = all_frames
     if element_type:
+        # all_frames only applies to the list search below. These lookups walk
+        # frames themselves and unpack (full, partial) tuples from them.
+        kwargs["continue_search"] = False
         if element_type.lower() == "text":
             web_elements = text.get_element_by_locator_text(locator, anchor, **kwargs)
         elif element_type.lower() == "item":
@@ -564,8 +566,10 @@ def get_webelement(
                 locator, anchor, **kwargs
             )[0]
         elif element_type.lower() == "css":
-            # Deprecated: same search as a css= locator without element_type
+            # Deprecated: same search as a css= locator without element_type,
+            # so all_frames still applies here.
             _warn_element_type_css_deprecated()
+            kwargs["continue_search"] = all_frames
             css_locator = locator if is_css_locator(locator) else f"css={locator}"
             web_element_list = element.get_webelements(css_locator, **kwargs)
             if web_element_list:
@@ -580,6 +584,7 @@ def get_webelement(
             raise QWebValueError(msg)
         return web_elements
 
+    kwargs["continue_search"] = all_frames
     kwargs["element_kw"] = True
     if "tag" in kwargs:
         web_elements = element.get_visible_elements_from_elements(
